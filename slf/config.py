@@ -12,6 +12,7 @@ ROOT = Path(os.environ.get("SLF_HOME", Path(__file__).resolve().parent.parent))
 DATA = ROOT / "data"
 RAW = DATA / "raw"
 DB = DATA / "slf.duckdb"
+DIAG = Path(os.environ.get("SLF_DIAG", DATA / "diagnostico"))  # diagnóstico por etapa (fica fora do git)
 FOTOS = DATA / "fotos"  # fotos reduzidas, derivadas do raw a cada atualizar
 DB_TMP = DATA / "slf.novo.duckdb"
 # status e nota de cada sinal. No GitHub Actions aponta para config/revisao-publica.json
@@ -43,3 +44,12 @@ def agora() -> datetime:
     except Exception:  # noqa: BLE001 (sem config, vale o padrão)
         fuso = "America/Sao_Paulo"
     return datetime.now(ZoneInfo(fuso)).replace(tzinfo=None, microsecond=0)
+
+
+def fuso() -> ZoneInfo:
+    """O fuso da cidade, o mesmo de `agora()`."""
+    try:
+        nome = ente().get("fuso") or "America/Sao_Paulo"
+    except Exception:  # noqa: BLE001 (sem config, vale o padrão)
+        nome = "America/Sao_Paulo"
+    return ZoneInfo(nome)

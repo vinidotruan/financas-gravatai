@@ -64,6 +64,16 @@ def main(argv=None):
                     help="falsos positivos aprovados, pela chave (padrão: config/sensivel-liberados.yaml)")
     r = sub.add_parser("revisao-publica", help="gera config/revisao-publica.json (sem notas) para publicar")
     r.add_argument("--saida", default="config/revisao-publica.json")
+    d = sub.add_parser("diagnostico", help="registro de diagnóstico das etapas")
+    ds = d.add_subparsers(dest="sub", required=True)
+    dr = ds.add_parser("registrar", help="abre, registra um evento e fecha uma execução")
+    dr.add_argument("--etapa", required=True, choices=("coleta", "processar", "conferir", "publicar"))
+    dr.add_argument("--tipo", required=True, choices=("erro", "aviso"))
+    dr.add_argument("--codigo", required=True)
+    dr.add_argument("--mensagem", required=True)
+    dr.add_argument("--fonte")
+    df = ds.add_parser("fechar-abertas", help="fecha como falhou as execuções que ficaram abertas")
+    df.add_argument("--motivo", required=True)
     args = p.parse_args(argv)
 
     if args.cmd == "coletar":
@@ -123,6 +133,15 @@ def main(argv=None):
         from .exportar import revisao_publica
         n = revisao_publica(DATA / "revisao.json", Path(args.saida))
         print(f"{args.saida}: {n} sinais confirmados ou encaminhados (sem notas)")
+    if args.cmd == "diagnostico":
+        from . import diagnostico
+        if args.sub == "registrar":
+            ex = diagnostico.Execucao(args.etapa)
+            ex.registrar(args.tipo, args.codigo, args.mensagem, fonte=args.fonte)
+            ex.fechar(parou=args.tipo == "erro")
+        else:
+            ids = diagnostico.fechar_abertas(args.motivo)
+            print(f"{len(ids)} execuções abertas fechadas" + (": " + ", ".join(ids) if ids else ""))
     if args.cmd == "status":
         import duckdb
 
