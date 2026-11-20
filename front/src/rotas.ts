@@ -17,6 +17,7 @@ export type Rota =
   | { tela: 'vereador'; id: string }
   | { tela: 'contas' }
   | { tela: 'fontes' }
+  | { tela: 'diagnostico' }
 
 export function lerRota(hash: string): Rota {
   const [tela, arg, extra] = hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
@@ -34,6 +35,7 @@ export function lerRota(hash: string): Rota {
     case 'vereador': return arg ? { tela, id: arg } : { tela: 'pedidos' }
     case 'contas': return { tela }
     case 'fontes': return { tela }
+    case 'diagnostico': return { tela }
     default: return { tela: 'inicio' }
   }
 }
@@ -45,7 +47,7 @@ export function abaDa(rota: Rota): Aba {
     case 'emenda': return 'emendas'
     case 'parlamentar': case 'fornecedor': return 'fichas'
     case 'vereador': return 'pedidos'
-    case 'fontes': return 'inicio'
+    case 'fontes': case 'diagnostico': return 'inicio'
     default: return rota.tela
   }
 }
@@ -65,6 +67,7 @@ export const link = {
   vereador: (id: number | string) => `#/vereador/${id}`,
   contas: () => '#/contas',
   fontes: () => '#/fontes',
+  diagnostico: () => '#/diagnostico',
 }
 
 // Quantas telas a pessoa abriu dentro do app desde que carregou a página.

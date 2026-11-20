@@ -2,7 +2,7 @@
 // no site publicado lê os arquivos JSON que `slf exportar` grava em data/. Troca por configuração:
 // VITE_DADOS=estatico (npm run build:estatico) ou api (padrão).
 import type {
-  Contas, Emenda, Fontes, Inicio, Pedidos, Vereador, Fornecedor, FornecedorFicha, Parlamentar, ParlamentarFicha, Rastro, Regra, Sinal,
+  Contas, Emenda, Fontes, IndiceDiagnostico, Inicio, Pedidos, Vereador, Fornecedor, FornecedorFicha, Parlamentar, ParlamentarFicha, Rastro, Regra, Sinal,
   SinalDetalhe, Status,
 } from './tipos'
 
@@ -25,6 +25,7 @@ const rota = {
   fornecedor: (id: string): Rota => ({ api: `api/fornecedores/${id}`, arquivo: `fornecedores/${id}.json` }),
   contas: (): Rota => ({ api: 'api/contas', arquivo: 'contas.json' }),
   pedidos: (): Rota => ({ api: 'api/pedidos', arquivo: 'pedidos.json' }),
+  diagnostico: (): Rota => ({ api: 'api/diagnostico', arquivo: 'diagnostico/indice.json' }),
   vereador: (id: string): Rota => ({ api: `api/vereadores/${id}`, arquivo: `vereadores/${id}.json` }),
 }
 
@@ -56,6 +57,12 @@ export function urlFoto(arquivo: string): string {
   return MODO_DADOS === 'api' ? `api/fotos/${arquivo}` : `${BASE_ESTATICA}fotos/${arquivo}`
 }
 
+/** Endereço de um arquivo de uma execução (log, dump, eventos): a API serve em api/diagnostico, o site em data/diagnostico. */
+export function urlArquivoDiagnostico(execucao: string, arquivo: string): string {
+  const caminho = `${encodeURIComponent(execucao)}/${encodeURIComponent(arquivo)}`
+  return MODO_DADOS === 'api' ? `api/diagnostico/${caminho}` : `${BASE_ESTATICA}diagnostico/${caminho}`
+}
+
 export const dados = {
   fontes: () => buscar<Fontes>(rota.fontes()),
   inicio: () => buscar<Inicio>(rota.inicio()),
@@ -71,6 +78,7 @@ export const dados = {
   contas: () => buscar<Contas>(rota.contas()),
   pedidos: () => buscar<Pedidos>(rota.pedidos()),
   vereador: (id: string) => buscar<Vereador>(rota.vereador(id)),
+  diagnostico: () => buscar<IndiceDiagnostico>(rota.diagnostico()),
 }
 
 /** Revisão só existe com a API local no modo privado. No site estático ninguém grava nada. */

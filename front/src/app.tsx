@@ -3,6 +3,7 @@ import { abaDa, useRota } from './rotas'
 import { TelaContas } from './telas/contas'
 import { TelaEmendas, TelaRastro } from './telas/emendas'
 import { TelaFichas, TelaFornecedor, TelaParlamentar } from './telas/fichas'
+import { TelaDiagnostico } from './telas/diagnostico'
 import { TelaFontes } from './telas/fontes'
 import { TelaInicio } from './telas/inicio'
 import { TelaPedidos, TelaVereador } from './telas/pedidos'
@@ -26,6 +27,7 @@ export function App() {
     case 'vereador': tela = <TelaVereador key={rota.id} id={rota.id} />; break
     case 'contas': tela = <TelaContas />; break
     case 'fontes': tela = <TelaFontes />; break
+    case 'diagnostico': tela = <TelaDiagnostico />; break
   }
   return (
     <>

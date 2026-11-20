@@ -279,3 +279,42 @@ export interface Inicio {
   folha: LimitePessoal | null
   fontes: FonteRef[]
 }
+
+// Diagnóstico das execuções: espelha o contrato do indice.json (spec 2026-11-19-diagnostico-e-coleta-segura).
+export interface EventoDiagnostico {
+  quando: string
+  etapa: string
+  passo: string | null
+  fonte: string | null
+  tipo: string
+  codigo: string
+  mensagem: string
+  quantidade: number | null
+  arquivo: string | null
+}
+
+export interface ArquivoDiagnostico {
+  nome: string
+  tipo: 'eventos' | 'log' | 'dump' | 'resposta'
+  bytes: number
+  descricao?: string
+}
+
+export interface ExecucaoDiagnostico {
+  id: string
+  etapa: string
+  inicio: string
+  fim: string | null
+  situacao: 'ok' | 'com_problemas' | 'falhou'
+  commit: string | null
+  url_actions: string | null
+  contagem: { erro: number; aviso: number }
+  eventos: EventoDiagnostico[]
+  arquivos: ArquivoDiagnostico[]
+}
+
+export interface IndiceDiagnostico {
+  gerado_em: string
+  dias: number
+  execucoes: ExecucaoDiagnostico[]
+}

@@ -37,6 +37,13 @@ export function num(v: number | null | undefined): string {
   return v == null ? VAZIO : inteiro.format(v)
 }
 
+/** 412 B, 39,3 kB, 1,2 MB (base 1000, vírgula decimal) */
+export function tamanho(bytes: number): string {
+  if (bytes < 1000) return `${inteiro.format(bytes)} B`
+  if (bytes < 1e6) return `${decimal1.format(bytes / 1e3)} kB`
+  return `${decimal1.format(bytes / 1e6)} MB`
+}
+
 /** 2025-06-30 (ou 2025-06-30T10:00:00) para 30/06/2025, sem passar por fuso horário */
 export function data(v: unknown): string {
   if (typeof v !== 'string' || v.length < 10) return VAZIO

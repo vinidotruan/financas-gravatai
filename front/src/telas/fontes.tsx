@@ -3,6 +3,7 @@ import { useCarregar } from '../componentes/carregar'
 import { Carregado, Rodape, Topo } from '../componentes/pecas'
 import { dados, MODO_DADOS } from '../dados'
 import { dataHora, FONTE, num } from '../formato'
+import { link } from '../rotas'
 
 type Tema = 'sistema' | 'light' | 'dark'
 
@@ -95,6 +96,9 @@ export function TelaFontes() {
             ))}
           </div>
         </section>
+        <p class="pequeno">
+          <a href={link.diagnostico()}>Diagnóstico das execuções, para desenvolvedores</a>
+        </p>
         <Rodape />
       </main>
     </>

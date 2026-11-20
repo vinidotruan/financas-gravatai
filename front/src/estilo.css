@@ -286,3 +286,14 @@ select.seletor {
   width: 100%; font: inherit; color: var(--texto); background: var(--superficie);
   border: 1px solid var(--linha); border-radius: var(--raio-m); padding: var(--e-3) var(--e-3); min-height: 44px;
 }
+
+/* diagnóstico das execuções */
+.execucao { gap: var(--e-3); }
+.execucao .rotulo-bloco { font-size: var(--t-mini); color: var(--apagado); font-weight: 600; }
+.eventos, .arquivos { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e-2); }
+.eventos > li, .arquivos > li { display: grid; gap: var(--e-1); min-width: 0; padding-top: var(--e-2); border-top: 1px solid var(--linha); }
+.eventos > li:first-child, .arquivos > li:first-child { border-top: 0; padding-top: 0; }
+.evento-mensagem, .arquivo-nome { overflow-wrap: anywhere; min-width: 0; }
+.arquivos > li { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--e-3); }
+.arquivos > li > .apagado { grid-column: 1 / -1; }
+.arquivo-nome { font-family: var(--f-mono); font-size: var(--t-apoio); }
