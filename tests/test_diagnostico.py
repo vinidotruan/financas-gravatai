@@ -297,3 +297,17 @@ def test_cli_diagnostico_publicar_e_podar(monkeypatch, tmp_path, capsys):
               "--liberados", str(tmp_path / "nao-existe.yaml")])
     assert len(json.loads((tmp_path / "s" / "indice.json").read_text())["execucoes"]) == 1
     cli.main(["diagnostico", "podar"])
+
+
+def test_retencao_nao_publica_chave_json_com_cpf(monkeypatch, tmp_path):
+    ex = _execucao_em(monkeypatch, datetime(2026, 11, 20, 6, 0, 0))
+    (ex.dir / "resposta.json").write_text(
+        json.dumps({"123.456.789-01": "contato 12345678901", "98765432100": ["x"]}), encoding="utf-8")
+    saida = tmp_path / "saida"
+    indice = diagnostico.publicar(saida, set())
+    retido = [e for e in indice["execucoes"][0]["eventos"] if e["codigo"] == "conferir.arquivo_retido"]
+    assert retido and "resposta.json" in retido[0]["mensagem"]
+    publicados = [json.dumps(indice)] + [p.read_text() for p in saida.rglob("*") if p.is_file()]
+    for texto in publicados:
+        for proibido in ("123.456.789-01", "12345678901", "98765432100", "456.789", "654.321"):
+            assert proibido not in texto

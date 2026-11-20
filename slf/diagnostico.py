@@ -402,6 +402,14 @@ def _linhas_com_achado(achados) -> set[int]:
     return {int(m[1]) for a in achados if (m := re.match(r"\[(\d+)\]", a.caminho))}
 
 
+def _forma_caminho(caminho: str) -> str:
+    """O caminho do achado só pela forma: índices viram [#] e uma chave que não é um identificador simples
+    em minúsculas (CPF, nome) vira …, porque num JSON de fonte a chave também pode ser dado."""
+    def parte(m):
+        return "[#]" if m[0].startswith("[") else "." + (m[1] if re.fullmatch(r"[a-z_]{1,40}", m[1]) else "…")
+    return re.sub(r"\[\d+\]|\.([^.\[]+)", parte, caminho)
+
+
 def _retido(nome: str, achados, quando: str, etapa: str) -> dict:
     """Aviso de arquivo retido: o nome e só a forma do trecho, nunca o texto."""
     a = achados[0]
@@ -409,7 +417,8 @@ def _retido(nome: str, achados, quando: str, etapa: str) -> dict:
     return {
         "quando": quando, "etapa": etapa, "passo": None, "fonte": None, "tipo": "aviso",
         "codigo": "conferir.arquivo_retido",
-        "mensagem": f"{nome} não foi publicado: {a.regra} {a.caminho}: …{a.trecho}…{mais}",
+        "mensagem": sem_documento(
+            f"{nome} não foi publicado: {a.regra} {_forma_caminho(a.caminho)}: …{a.trecho}…{mais}"),
         "quantidade": len(achados), "arquivo": nome,
     }
 
