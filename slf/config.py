@@ -12,7 +12,7 @@ ROOT = Path(os.environ.get("SLF_HOME", Path(__file__).resolve().parent.parent))
 DATA = ROOT / "data"
 RAW = DATA / "raw"
 DB = DATA / "slf.duckdb"
-DIAG = Path(os.environ.get("SLF_DIAG", DATA / "diagnostico"))  # diagnóstico por etapa (fica fora do git)
+DIAG = Path(os.environ.get("SLF_DIAGNOSTICO", DATA / "diagnostico"))  # diagnóstico por etapa (fica fora do git)
 FOTOS = DATA / "fotos"  # fotos reduzidas, derivadas do raw a cada atualizar
 DB_TMP = DATA / "slf.novo.duckdb"
 # status e nota de cada sinal. No GitHub Actions aponta para config/revisao-publica.json

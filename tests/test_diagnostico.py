@@ -128,3 +128,36 @@ def test_cli_fechar_abertas(capsys):
     cli.main(["diagnostico", "fechar-abertas", "--motivo", "cancelado"])
     assert ex.id in capsys.readouterr().out
     assert json.loads((ex.dir / "execucao.json").read_text())["situacao"] == "falhou"
+
+
+def test_pasta_inacessivel_nao_impede_a_etapa(monkeypatch, tmp_path, capsys):
+    arquivo = tmp_path / "arquivo"
+    arquivo.write_text("x")
+    monkeypatch.setattr(config, "DIAG", arquivo / "diagnostico")  # o pai é um arquivo: mkdir falha
+    executou = []
+    with diagnostico.execucao("coleta") as ex:
+        diagnostico.registrar("aviso", "a.b", "algo")
+        ex.dump_csv("l", [{"a": 1}])
+        assert ex.resposta("r", b"x", "text/plain") is None
+        executou.append(True)
+    assert executou and "não criei a pasta" in capsys.readouterr().out
+    assert ex.fechar(False)["situacao"] == "com_problemas"
+
+
+def test_cli_registrar_com_pasta_inacessivel_nao_quebra(monkeypatch, tmp_path):
+    arquivo = tmp_path / "arquivo"
+    arquivo.write_text("x")
+    monkeypatch.setattr(config, "DIAG", arquivo / "diagnostico")
+    cli.main(["diagnostico", "registrar", "--etapa", "coleta", "--tipo", "aviso", "--codigo", "a.b",
+              "--mensagem", "m"])
+
+
+def test_falha_ao_fechar_o_log_nao_troca_a_excecao_nem_deixa_aberta(monkeypatch):
+    def quebrado(self):
+        raise OSError("disco cheio")
+    monkeypatch.setattr(diagnostico._Tee, "finalizar", quebrado)
+    with pytest.raises(ValueError, match="original"):
+        with diagnostico.execucao("processar") as ex:
+            raise ValueError("original")
+    meta = json.loads((ex.dir / "execucao.json").read_text())
+    assert meta["fim"] and meta["situacao"] == "falhou"

@@ -71,7 +71,13 @@ class Execucao:
 
     def __init__(self, etapa: str):
         self.etapa = etapa
-        self.dir, self.id = self._criar_pasta(etapa)
+        self.ativa = True
+        try:
+            self.dir, self.id = self._criar_pasta(etapa)
+        except Exception as e:  # noqa: BLE001 (sem pasta, a etapa roda sem diagnóstico)
+            print(f"  aviso: não criei a pasta de diagnóstico ({e}); a etapa segue sem registro")
+            self.ativa = False
+            self.dir, self.id = config.DIAG / "_indisponivel", f"{self._inicio.strftime('%Y-%m-%dT%H%M%S')}-{etapa}"
         self.meta: dict = {
             "id": self.id, "etapa": etapa, "inicio": _iso(self._inicio), "fim": None, "situacao": None,
             "commit": _commit_atual(), "url_actions": _url_actions(), "descricoes": {},
@@ -97,6 +103,7 @@ class Execucao:
     def _reabrir(cls, pasta: Path) -> Execucao:
         """Uma execução deixada aberta por outro processo (timeout, cancelamento)."""
         ex = cls.__new__(cls)
+        ex.ativa = True
         ex.dir, ex.id = pasta, pasta.name
         ex.meta = json.loads((pasta / "execucao.json").read_text(encoding="utf-8"))
         ex.meta.setdefault("descricoes", {})
@@ -105,6 +112,8 @@ class Execucao:
         return ex
 
     def _gravar_meta(self) -> None:
+        if not self.ativa:
+            return
         try:
             (self.dir / "execucao.json").write_text(
                 json.dumps(self.meta, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -122,6 +131,8 @@ class Execucao:
         self._eventos += 1
         if tipo == "erro":
             self._erros += 1
+        if not self.ativa:
+            return evento
         try:
             with open(self.dir / "eventos.jsonl", "a", encoding="utf-8") as f:
                 f.write(json.dumps(evento, ensure_ascii=False) + "\n")
@@ -131,6 +142,8 @@ class Execucao:
 
     def dump_csv(self, nome: str, linhas: list[dict], *, descricao: str | None = None) -> str:
         arquivo = f"{nome}.csv"
+        if not self.ativa:
+            return arquivo
         try:
             colunas: list[str] = []
             for linha in linhas:
@@ -155,6 +168,8 @@ class Execucao:
     def resposta(self, nome: str, corpo: bytes, tipo_conteudo: str | None, *,
                  descricao: str | None = None) -> str | None:
         """Guarda o corpo de uma resposta inesperada. Binário não é guardado: devolve None."""
+        if not self.ativa:
+            return None
         try:
             tipo = (tipo_conteudo or "").split(";")[0].strip().lower()
             if "json" in tipo:
@@ -226,6 +241,8 @@ def execucao(etapa: str) -> Iterator[Execucao]:
     log = None
     tees: list[_Tee] = []
     try:
+        if not ex.ativa:
+            raise OSError("diagnóstico indisponível")
         log = open(ex.dir / f"{etapa}.log", "a", encoding="utf-8")
         tees = [_Tee(out, log), _Tee(err, log)]
         sys.stdout, sys.stderr = tees
@@ -244,12 +261,17 @@ def execucao(etapa: str) -> Iterator[Execucao]:
         raise
     finally:
         sys.stdout, sys.stderr = out, err
-        for t in tees:
-            t.finalizar()
-        if log:
-            log.close()
-        ex.fechar(parou)
-        _atual.reset(token)
+        try:
+            for t in tees:
+                t.finalizar()
+            if log:
+                log.close()
+        except Exception as e:  # noqa: BLE001 (o log nunca impede o fechamento)
+            print(f"  aviso: não fechei o log ({e})")
+        try:
+            ex.fechar(parou)
+        finally:
+            _atual.reset(token)
 
 
 def atual() -> Execucao | None:
