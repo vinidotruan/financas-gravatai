@@ -153,3 +153,45 @@ def test_comando_conferir_falha_quando_acha(tmp_path, capsys):
     with pytest.raises(SystemExit) as saida:
         cli.main(["conferir", "--pasta", str(vazia), "--liberados", str(tmp_path / "liberados.yaml")])
     assert saida.value.code == 0
+
+
+def test_conferir_le_csv_jsonl_e_log(tmp_path):
+    (tmp_path / "d.csv").write_text("doc,obs\nx,ok\ny,CPF 123.456.789-01\n", encoding="utf-8")
+    (tmp_path / "e.jsonl").write_text(
+        json.dumps({"mensagem": "limpo"}) + "\n" + json.dumps({"mensagem": "cpf 123.456.789-01"}) + "\n",
+        encoding="utf-8")
+    (tmp_path / "c.log").write_text("tudo certo\nligar para (51) 99999-1234\n", encoding="utf-8")
+    (tmp_path / "r.html").write_text("<p>CPF 12345678901</p>\n", encoding="utf-8")
+    achados = {(a.arquivo, a.caminho, a.regra) for a in conferir(tmp_path)}
+    assert achados == {
+        ("d.csv", "[1].obs", "CPF inteiro"),
+        ("e.jsonl", "[1].mensagem", "CPF inteiro"),
+        ("c.log", "[1]", "telefone"),
+        ("r.html", "[0]", "CPF inteiro"),
+    }
+
+
+def test_conferir_arquivo_um_por_vez(tmp_path):
+    from slf.sensivel import conferir_arquivo
+    arq = tmp_path / "x.txt"
+    arq.write_text("nada\nCPF 12345678901\n", encoding="utf-8")
+    [a] = conferir_arquivo(arq, "pasta/x.txt")
+    assert a.arquivo == "pasta/x.txt" and a.caminho == "[1]"
+    assert conferir_arquivo(arq, "pasta/x.txt", {a.chave}) == []
+
+
+def test_conferir_abre_execucao_e_registra_cada_achado(tmp_path, capsys):
+    import sys
+
+    from slf import cli, config
+    (tmp_path / "a.json").write_text(json.dumps({"t": "CPF 123.456.789-01"}), encoding="utf-8")
+    with pytest.raises(SystemExit) as e:
+        cli.main(["conferir", "--pasta", str(tmp_path), "--liberados", str(tmp_path / "n.yaml")])
+    assert e.value.code == 1 and sys.stdout is not None
+    pasta = next(config.DIAG.iterdir())
+    meta = json.loads((pasta / "execucao.json").read_text())
+    assert meta["etapa"] == "conferir" and meta["situacao"] == "falhou"
+    [ev] = [json.loads(linha) for linha in (pasta / "eventos.jsonl").read_text().splitlines()]
+    assert ev["tipo"] == "erro" and ev["codigo"] == "conferir.dado_sensivel"
+    assert ev["mensagem"].startswith("CPF inteiro em a.json t: …") and "123.456.789-01" not in ev["mensagem"]
+    assert "123.456.789-01" not in (pasta / "conferir.log").read_text()

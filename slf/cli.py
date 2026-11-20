@@ -72,6 +72,12 @@ def main(argv=None):
     dr.add_argument("--codigo", required=True)
     dr.add_argument("--mensagem", required=True)
     dr.add_argument("--fonte")
+    dp = ds.add_parser("publicar", help="grava o índice e os arquivos que passam na conferência")
+    dp.add_argument("--saida", required=True)
+    dp.add_argument("--liberados", default="config/sensivel-liberados.yaml")
+    dp.add_argument("--dias", type=int, default=30)
+    dd = ds.add_parser("podar", help="apaga as execuções de mais de 30 dias")
+    dd.add_argument("--dias", type=int, default=30)
     df = ds.add_parser("fechar-abertas", help="fecha como falhou as execuções que ficaram abertas")
     df.add_argument("--motivo", required=True)
     args = p.parse_args(argv)
@@ -119,13 +125,17 @@ def main(argv=None):
     if args.cmd == "conferir":
         from pathlib import Path
 
+        from . import diagnostico
         from .sensivel import conferir, ler_liberados
-        achados = conferir(Path(args.pasta), ler_liberados(Path(args.liberados)))
-        for a in achados:
-            print(f"{a.regra}: {a.arquivo} {a.caminho} (chave {a.chave}) …{a.trecho}…")
-        print(f"{len(achados)} trechos parecem dado sensível em {args.pasta}." if achados
-              else f"Nada parece dado sensível em {args.pasta}.")
-        sys.exit(1 if achados else 0)
+        with diagnostico.execucao("conferir"):
+            achados = conferir(Path(args.pasta), ler_liberados(Path(args.liberados)))
+            for a in achados:
+                print(f"{a.regra}: {a.arquivo} {a.caminho} (chave {a.chave}) …{a.trecho}…")
+                diagnostico.registrar("erro", "conferir.dado_sensivel",
+                                      f"{a.regra} em {a.arquivo} {a.caminho}: …{a.trecho}…")
+            print(f"{len(achados)} trechos parecem dado sensível em {args.pasta}." if achados
+                  else f"Nada parece dado sensível em {args.pasta}.")
+            sys.exit(1 if achados else 0)
     if args.cmd == "revisao-publica":
         from pathlib import Path
 
@@ -139,6 +149,15 @@ def main(argv=None):
             ex = diagnostico.Execucao(args.etapa)
             ex.registrar(args.tipo, args.codigo, args.mensagem, fonte=args.fonte)
             ex.fechar(parou=args.tipo == "erro")
+        elif args.sub == "publicar":
+            from pathlib import Path
+
+            from .sensivel import ler_liberados
+            indice = diagnostico.publicar(Path(args.saida), ler_liberados(Path(args.liberados)), args.dias)
+            print(f"Diagnóstico publicado em {args.saida}: {len(indice['execucoes'])} execuções")
+        elif args.sub == "podar":
+            removidas = diagnostico.podar(args.dias)
+            print(f"{len(removidas)} execuções de diagnóstico apagadas (mais de {args.dias} dias)")
         else:
             ids = diagnostico.fechar_abertas(args.motivo)
             print(f"{len(ids)} execuções abertas fechadas" + (": " + ", ".join(ids) if ids else ""))

@@ -12,6 +12,7 @@ Quem decide se uma pessoa física é MEI é o core.sql (pela forma do nome); aqu
 """
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import re
@@ -187,20 +188,68 @@ def _linhas_parquet(arq: Path):
         con.close()
 
 
-def conferir(pasta: Path, liberados: set[str] | frozenset[str] = frozenset()) -> list[Achado]:
-    """Tudo o que parece dado sensível nos JSON e Parquet da pasta, menos o que foi liberado pela chave."""
+SUFIXOS_CONFERIDOS = (".json", ".parquet", ".jsonl", ".csv", ".log", ".txt", ".html")
+
+
+def _linhas_jsonl(arq: Path):
+    """Cada texto de um JSON Lines, com o caminho "[linha].campo"; linha que não é JSON vale como texto."""
+    for i, linha in enumerate(arq.read_text(encoding="utf-8", errors="replace").splitlines()):
+        if not linha.strip():
+            continue
+        try:
+            dado = json.loads(linha)
+        except ValueError:
+            yield f"[{i}]", linha
+            continue
+        yield from _textos(dado, f"[{i}]")
+
+
+def _linhas_csv(arq: Path):
+    """Cada célula de um CSV, com o caminho "[linha].coluna" (a linha conta sem o cabeçalho)."""
+    with open(arq, encoding="utf-8", errors="replace", newline="") as f:
+        leitor = csv.reader(f)
+        cabecalho = next(leitor, [])
+        for i, linha in enumerate(leitor):
+            for j, valor in enumerate(linha):
+                coluna = cabecalho[j] if j < len(cabecalho) and cabecalho[j] else str(j)
+                yield f"[{i}].{coluna}", valor
+
+
+def _linhas_texto(arq: Path):
+    """Cada linha de um texto (log, txt, html), com o caminho "[linha]"."""
+    for i, linha in enumerate(arq.read_text(encoding="utf-8", errors="replace").splitlines()):
+        yield f"[{i}]", linha
+
+
+def conferir_arquivo(arq: Path, nome: str, liberados: set[str] | frozenset[str] = frozenset()) -> list[Achado]:
+    """Os achados de um arquivo (json, parquet, jsonl, csv; o resto lê como texto), menos os liberados.
+    `nome` é como o arquivo aparece no relatório."""
+    sufixo = arq.suffix.lower()
+    if sufixo == ".parquet":
+        textos = _linhas_parquet(arq)
+    elif sufixo == ".json":
+        textos = _textos(json.loads(arq.read_text(encoding="utf-8")))
+    elif sufixo == ".jsonl":
+        textos = _linhas_jsonl(arq)
+    elif sufixo == ".csv":
+        textos = _linhas_csv(arq)
+    else:
+        textos = _linhas_texto(arq)
     achados = []
-    arquivos = sorted([*pasta.rglob("*.json"), *pasta.rglob("*.parquet")])
-    for arq in arquivos:
-        nome = arq.relative_to(pasta).as_posix()
-        textos = (_linhas_parquet(arq) if arq.suffix == ".parquet"
-                  else _textos(json.loads(arq.read_text(encoding="utf-8"))))
-        for caminho, texto in textos:
-            chave = hashlib.sha1(texto.encode("utf-8")).hexdigest()[:12]
-            if chave in liberados:
-                continue
-            for regra, m in _regras(texto, caminho):
-                achados.append(Achado(nome, caminho, regra, _forma(texto, m.start(), m.end()), chave))
+    for caminho, texto in textos:
+        chave = hashlib.sha1(texto.encode("utf-8")).hexdigest()[:12]
+        if chave in liberados:
+            continue
+        for regra, m in _regras(texto, caminho):
+            achados.append(Achado(nome, caminho, regra, _forma(texto, m.start(), m.end()), chave))
+    return achados
+
+
+def conferir(pasta: Path, liberados: set[str] | frozenset[str] = frozenset()) -> list[Achado]:
+    """Tudo o que parece dado sensível nos arquivos da pasta, menos o que foi liberado pela chave."""
+    achados = []
+    for arq in sorted(p for p in pasta.rglob("*") if p.is_file() and p.suffix.lower() in SUFIXOS_CONFERIDOS):
+        achados += conferir_arquivo(arq, arq.relative_to(pasta).as_posix(), liberados)
     return achados
 
 

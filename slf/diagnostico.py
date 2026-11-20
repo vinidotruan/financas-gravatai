@@ -11,15 +11,17 @@ import csv
 import io
 import json
 import os
+import re
+import shutil
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import config
-from .sensivel import sem_documento
+from .sensivel import _regras, conferir_arquivo, sem_documento
 
 ETAPAS = ("coleta", "processar", "conferir", "publicar")
 LIMITE_RESPOSTA = 1_000_000
@@ -27,6 +29,8 @@ LIMITE_ARQUIVO = 5_000_000
 LIMITE_PUBLICADO = 50_000_000
 DIAS = 30
 EVENTOS_NO_INDICE = 50
+# o sufixo -N (mesmo segundo) vem depois da etapa, como em _criar_pasta
+ID_EXECUCAO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{6}-(coleta|processar|conferir|publicar)(-\d+)?$")
 
 _atual: ContextVar[Execucao | None] = ContextVar("diagnostico_atual", default=None)
 
@@ -305,3 +309,224 @@ def fechar_abertas(motivo: str) -> list[str]:
         except Exception as e:  # noqa: BLE001
             print(f"  aviso: não fechei {pasta.name} ({e})")
     return fechadas
+
+
+# ===== Índice e publicação =====
+
+def _tipo_arquivo(nome: str) -> str:
+    if nome == "eventos.jsonl":
+        return "eventos"
+    if nome.endswith(".log"):
+        return "log"
+    if nome.endswith(".csv"):
+        return "dump"
+    return "resposta"
+
+
+def _ler_eventos(pasta: Path) -> list[dict]:
+    arq = pasta / "eventos.jsonl"
+    if not arq.is_file():
+        return []
+    eventos = []
+    for linha in arq.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            e = json.loads(linha)
+        except ValueError:
+            continue
+        if isinstance(e, dict):
+            eventos.append(e)
+    return eventos
+
+
+def _inicio(meta: dict) -> datetime:
+    """O início como hora da cidade sem fuso, a mesma forma de `agora()`."""
+    return datetime.fromisoformat(meta["inicio"]).replace(tzinfo=None)
+
+
+def _fechadas_recentes(base: Path, dias: int) -> list[tuple[dict, Path]]:
+    """As execuções fechadas, com início dentro de `dias`, da mais nova para a mais antiga."""
+    if not base.is_dir():
+        return []
+    corte = agora() - timedelta(days=dias)
+    achadas = []
+    for pasta in base.iterdir():
+        try:
+            if not (pasta.is_dir() and ID_EXECUCAO.match(pasta.name)):
+                continue
+            meta = json.loads((pasta / "execucao.json").read_text(encoding="utf-8"))
+            if meta.get("fim") is None or _inicio(meta) < corte:
+                continue
+            achadas.append((meta, pasta))
+        except Exception as e:  # noqa: BLE001 (uma pasta ruim não esconde as outras)
+            print(f"  aviso: pulei {pasta.name} no índice do diagnóstico ({e})")
+    achadas.sort(key=lambda t: (_inicio(t[0]), t[1].name), reverse=True)
+    return achadas
+
+
+def _entrada(meta: dict, eventos: list[dict], arquivos: list[dict]) -> dict:
+    descricoes = meta.get("descricoes") or {}
+    lista = []
+    for a in sorted(arquivos, key=lambda a: (("eventos", "log", "dump", "resposta").index(a["tipo"]), a["nome"])):
+        item = {"nome": a["nome"], "tipo": a["tipo"], "bytes": a["bytes"]}
+        if descricoes.get(a["nome"]):
+            item["descricao"] = descricoes[a["nome"]]
+        lista.append(item)
+    return {
+        "id": meta["id"], "etapa": meta["etapa"], "inicio": meta["inicio"], "fim": meta["fim"],
+        "situacao": meta["situacao"], "commit": meta.get("commit"), "url_actions": meta.get("url_actions"),
+        "contagem": {t: sum(1 for e in eventos if e.get("tipo") == t) for t in ("erro", "aviso")},
+        "eventos": eventos[:EVENTOS_NO_INDICE],
+        "arquivos": lista,
+    }
+
+
+def _envelope(entradas: list[dict], dias: int) -> dict:
+    return {"gerado_em": _iso(agora()), "dias": dias, "execucoes": entradas}
+
+
+def indice(base: Path | None = None, dias: int = DIAS) -> dict:
+    """O índice das execuções fechadas dos últimos `dias`, no formato do contrato da spec."""
+    base = base or config.DIAG
+    entradas = []
+    for meta, pasta in _fechadas_recentes(base, dias):
+        try:
+            arquivos = [{"nome": a.name, "tipo": _tipo_arquivo(a.name), "bytes": a.stat().st_size}
+                        for a in pasta.iterdir() if a.is_file() and a.name != "execucao.json"]
+            entradas.append(_entrada(meta, _ler_eventos(pasta), arquivos))
+        except Exception as e:  # noqa: BLE001
+            print(f"  aviso: pulei {pasta.name} no índice do diagnóstico ({e})")
+    return _envelope(entradas, dias)
+
+
+def _linhas_com_achado(achados) -> set[int]:
+    return {int(m[1]) for a in achados if (m := re.match(r"\[(\d+)\]", a.caminho))}
+
+
+def _retido(nome: str, achados, quando: str, etapa: str) -> dict:
+    """Aviso de arquivo retido: o nome e só a forma do trecho, nunca o texto."""
+    a = achados[0]
+    mais = f" (e mais {len(achados) - 1})" if len(achados) > 1 else ""
+    return {
+        "quando": quando, "etapa": etapa, "passo": None, "fonte": None, "tipo": "aviso",
+        "codigo": "conferir.arquivo_retido",
+        "mensagem": f"{nome} não foi publicado: {a.regra} {a.caminho}: …{a.trecho}…{mais}",
+        "quantidade": len(achados), "arquivo": nome,
+    }
+
+
+def _preparar(meta: dict, pasta: Path, liberados) -> tuple[list[tuple[str, Path | bytes]], list[dict]]:
+    """O que sai de uma execução: (nome, caminho ou conteúdo) dos arquivos que passam na conferência e a
+    lista de eventos publicada. O que tem achado fica de fora e vira aviso `conferir.arquivo_retido`."""
+    quando, etapa = _iso(agora()), meta["etapa"]
+    eventos = _ler_eventos(pasta)
+    retidos: list[dict] = []
+    saem: list[tuple[str, Path | bytes]] = []
+    for arq in sorted(p for p in pasta.iterdir() if p.is_file() and p.name != "execucao.json"):
+        try:
+            achados = conferir_arquivo(arq, arq.name, liberados)
+        except Exception as e:  # noqa: BLE001 (sem conseguir conferir, não publica)
+            print(f"  aviso: retive {arq.name} porque não consegui conferir ({e})")
+            retidos.append({**_retido(arq.name, [], quando, etapa), "mensagem": f"{arq.name} não foi publicado: "
+                            "a conferência não conseguiu ler o arquivo", "quantidade": None})
+            continue
+        if arq.name == "eventos.jsonl":
+            # só os eventos com achado ficam de fora; o índice da linha é o do arquivo, como na conferência
+            if achados:
+                ruins = _linhas_com_achado(achados)
+                linhas = arq.read_text(encoding="utf-8", errors="replace").splitlines()
+                bons = [ln for i, ln in enumerate(linhas) if i not in ruins and ln.strip()]
+                eventos = [e for e in (_tentar_json(ln) for ln in bons) if isinstance(e, dict)]
+                retidos.append(_retido(arq.name, achados, quando, etapa))
+            continue
+        if achados:
+            retidos.append(_retido(arq.name, achados, quando, etapa))
+        else:
+            saem.append((arq.name, arq))
+    eventos = eventos + retidos
+    if eventos:
+        corpo = "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in eventos).encode("utf-8")
+        saem.append(("eventos.jsonl", corpo))
+    return saem, eventos
+
+
+def _tentar_json(linha: str):
+    try:
+        return json.loads(linha)
+    except ValueError:
+        return None
+
+
+def _bytes(item: Path | bytes) -> int:
+    return len(item) if isinstance(item, bytes) else item.stat().st_size
+
+
+def publicar(saida: Path, liberados: set[str], dias: int = DIAS) -> dict:
+    """Grava `saida/indice.json` e `saida/{execucao}/{arquivo}` com o que passa na conferência. Nunca
+    bloqueia: erro numa execução ou num arquivo é um print e o resto segue. Passando de LIMITE_PUBLICADO,
+    ficam as mais novas."""
+    entradas: list[dict] = []
+    gravadas: set[str] = set()
+    total = 0
+    try:
+        execucoes = _fechadas_recentes(config.DIAG, dias)
+    except Exception as e:  # noqa: BLE001
+        print(f"  aviso: não li o diagnóstico para publicar ({e})")
+        execucoes = []
+    for meta, pasta in execucoes:
+        try:
+            saem, eventos = _preparar(meta, pasta, liberados)
+            tamanho = sum(_bytes(c) for _, c in saem)
+            if total + tamanho > LIMITE_PUBLICADO:
+                break
+            destino = saida / meta["id"]
+            shutil.rmtree(destino, ignore_errors=True)
+            destino.mkdir(parents=True, exist_ok=True)
+            arquivos = []
+            for nome, conteudo in saem:
+                try:
+                    if isinstance(conteudo, bytes):
+                        (destino / nome).write_bytes(conteudo)
+                    else:
+                        shutil.copyfile(conteudo, destino / nome)
+                    arquivos.append({"nome": nome, "tipo": _tipo_arquivo(nome), "bytes": _bytes(destino / nome)})
+                except Exception as e:  # noqa: BLE001
+                    print(f"  aviso: não publiquei {meta['id']}/{nome} ({e})")
+            descricoes = {n: d for n, d in (meta.get("descricoes") or {}).items()
+                          if n in {a["nome"] for a in arquivos} and not list(_regras(str(d), ""))}
+            entradas.append(_entrada({**meta, "descricoes": descricoes}, eventos, arquivos))
+            gravadas.add(meta["id"])
+            total += tamanho
+        except Exception as e:  # noqa: BLE001
+            print(f"  aviso: não publiquei a execução {meta.get('id')} ({e})")
+    resultado = _envelope(entradas, dias)
+    try:
+        saida.mkdir(parents=True, exist_ok=True)
+        for velha in saida.iterdir():  # execução que saiu do índice sai também da pasta
+            if velha.is_dir() and ID_EXECUCAO.match(velha.name) and velha.name not in gravadas:
+                shutil.rmtree(velha, ignore_errors=True)
+        (saida / "indice.json").write_text(json.dumps(resultado, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception as e:  # noqa: BLE001
+        print(f"  aviso: não gravei o índice do diagnóstico ({e})")
+    return resultado
+
+
+def podar(dias: int = DIAS) -> list[Path]:
+    """Apaga as pastas de execução com início de mais de `dias` (aberta ou fechada)."""
+    removidas: list[Path] = []
+    if not config.DIAG.is_dir():
+        return removidas
+    corte = agora() - timedelta(days=dias)
+    for pasta in sorted(config.DIAG.iterdir()):
+        try:
+            if not (pasta.is_dir() and ID_EXECUCAO.match(pasta.name)):
+                continue
+            try:
+                inicio = _inicio(json.loads((pasta / "execucao.json").read_text(encoding="utf-8")))
+            except Exception:  # noqa: BLE001 (sem execucao.json legível, vale a data do nome)
+                inicio = datetime.strptime(pasta.name[:17], "%Y-%m-%dT%H%M%S")
+            if inicio < corte:
+                shutil.rmtree(pasta)
+                removidas.append(pasta)
+        except Exception as e:  # noqa: BLE001
+            print(f"  aviso: não apaguei {pasta.name} ({e})")
+    return removidas

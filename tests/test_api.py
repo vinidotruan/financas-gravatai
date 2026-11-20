@@ -400,3 +400,25 @@ def test_inicio_no_comeco_do_ano_mostra_o_ano_parcial(cliente):
     _referencia_em("2027-01-10T10:00:00")
     r = cliente.get("/api/inicio").json()["recebeu"]
     assert (r["ano"], r["ano_corrente"], r["ate"]) == (2025, 2026, "2026-02-20")
+
+
+@pytest.fixture
+def cliente_diag():
+    from slf import api
+
+    return TestClient(api.app)
+
+
+def test_api_diagnostico_e_caminho_malicioso(cliente_diag):
+    from slf import diagnostico
+
+    with diagnostico.execucao("coleta") as ex:
+        diagnostico.registrar("aviso", "a.b", "algo")
+    r = cliente_diag.get("/api/diagnostico")
+    assert r.status_code == 200 and [e["id"] for e in r.json()["execucoes"]] == [ex.id]
+    ok = cliente_diag.get(f"/api/diagnostico/{ex.id}/eventos.jsonl")
+    assert ok.status_code == 200 and "a.b" in ok.text
+    for ruim in ("../slf.duckdb", "x/../../slf.duckdb", ".execucao.json", "nao-existe.csv"):
+        assert cliente_diag.get(f"/api/diagnostico/2026-11-20T061003-coleta/{ruim}").status_code == 404
+    for ruim_id in ("..", "x", "2026-11-20T061003-outra"):
+        assert cliente_diag.get(f"/api/diagnostico/{ruim_id}/eventos.jsonl").status_code == 404

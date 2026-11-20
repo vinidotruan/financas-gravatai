@@ -4,6 +4,7 @@ módulo que a exportação estática usa. Em "/" serve o front já buildado em s
 from __future__ import annotations
 
 import json
+import re
 import threading
 from contextlib import contextmanager
 
@@ -13,6 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from . import config, diagnostico
 from .config import DB, FOTOS, MODO, REVISAO, SITE, WEB, agora
 from .consultas import STATUS, Consulta, sem_cpf
 from .sinais import ler_revisao
@@ -180,6 +182,29 @@ def foto(arquivo: str):
 def contas():
     with _consulta() as c:
         return c.contas()
+
+
+_ARQUIVO_DIAG = re.compile(r"^[\w.-]+$")
+_TIPOS_DIAG = {".jsonl": "application/x-ndjson", ".csv": "text/csv; charset=utf-8", ".log": "text/plain; charset=utf-8",
+               ".txt": "text/plain; charset=utf-8", ".json": "application/json", ".html": "text/plain; charset=utf-8"}
+
+
+@app.get("/api/diagnostico")
+def diagnostico_indice():
+    return diagnostico.indice(config.DIAG)
+
+
+@app.get("/api/diagnostico/{execucao}/{arquivo}")
+def diagnostico_arquivo(execucao: str, arquivo: str):
+    """Só serve arquivo direto da pasta de uma execução: o nome nunca vira caminho por conta própria."""
+    if not (diagnostico.ID_EXECUCAO.match(execucao) and _ARQUIVO_DIAG.match(arquivo) and not arquivo.startswith(".")):
+        raise HTTPException(404, "Arquivo não encontrado")
+    caminho = config.DIAG / execucao / arquivo
+    if not caminho.is_file():
+        raise HTTPException(404, "Arquivo não encontrado")
+    # html de resposta de fonte sai como texto: nunca é executado no navegador
+    tipo = _TIPOS_DIAG.get(caminho.suffix.lower(), "application/octet-stream")
+    return FileResponse(caminho, media_type=tipo)
 
 
 # O front buildado (front/ -> site/). Sem build, cai na tela provisória antiga.
