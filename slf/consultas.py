@@ -18,6 +18,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
+import duckdb
+
 from .sensivel import OBJETO_OMITIDO, PESSOA_FISICA, limpar_pedido, sem_cpf, titulo_pessoa_fisica  # noqa: F401 (sem_cpf é usado pela API e pela exportação)
 from .sinais import status_revisado
 
@@ -142,7 +144,7 @@ class Consulta:
                         "ente": {"nome": cfg.get("nome") or "a cidade", "uf": cfg.get("uf"), "ibge": cfg.get("ibge")},
                         "fontes": [{**f, "link": _link(f["fonte"])}
                                    for f in self._q("select * from core.fonte order by fonte")],
-                        "erros_de_regra": self._q("select * from sinais.erro")})
+                        "erros_de_regra": self._q("select regra_id, mensagem from sinais.erro")})
 
     def proveniencia(self) -> dict:
         """De onde veio cada número desta publicação (D43): o commit do código, a versão de cada regra, a
@@ -156,13 +158,23 @@ class Consulta:
                          "order by fonte, arquivo"):
             a["params"] = _json(a["params"]) or {}
             arquivos.setdefault(a.pop("fonte"), []).append(a)
+        # regra que falhou nesta publicação: os casos são os do banco anterior, e a proveniência diz desde quando
+        regras = self._q("select id, versao from sinais.regra order by id")
+        try:
+            mantidas = {e["regra_id"]: e["desde"] for e in self._q("select regra_id, desde from sinais.erro")}
+        except duckdb.Error:  # banco montado antes da coluna `desde`
+            mantidas = {}
+        for r in regras:
+            if r["id"] in mantidas:
+                r["mantida_do_banco_anterior"] = mantidas[r["id"]] is not None
+                r["desde"] = mantidas[r["id"]]
         return sem_cpf({
             "projeto": "https://github.com/vinidotruan/financas-sl",
             "commit": _commit(),
             "modo": self.modo,
             "ente": {"nome": cfg.get("nome"), "uf": cfg.get("uf"), "ibge": cfg.get("ibge")},
             "data_referencia": self._q("select data from core.referencia")[0]["data"],
-            "regras": self._q("select id, versao from sinais.regra order by id"),
+            "regras": regras,
             "fontes": [{**f, "arquivos": [{k: v for k, v in a.items() if k != "coleta"}
                                           for a in arquivos.get(f["fonte"], [])]}
                        for f in self._q("select fonte, coleta, coletado_em from core.fonte order by fonte")],

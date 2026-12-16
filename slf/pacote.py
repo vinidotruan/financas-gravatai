@@ -124,6 +124,15 @@ def _gravar(con, tabela: str, consulta: str, destino: Path) -> int:
     return len(linhas)
 
 
+def _regras_mantidas(prov: dict) -> str:
+    """Trecho do LEIAME com uma linha por regra que falhou nesta publicação e ficou com os casos da anterior."""
+    mantidas = [r for r in prov["regras"] if r.get("mantida_do_banco_anterior")]
+    if not mantidas:
+        return ""
+    return ("\nRegras que não rodaram nesta publicação (os casos ficaram como estavam na anterior):\n\n"
+            + "".join(f"- {r['id']}: casos da publicação com data de referência {r['desde']}.\n" for r in mantidas))
+
+
 def montar_pacote(saida: Path) -> dict[str, int]:
     """Grava o pacote em `saida` (apaga antes). Devolve as linhas de cada tabela."""
     if not DB.exists():
@@ -146,5 +155,5 @@ def montar_pacote(saida: Path) -> dict[str, int]:
                                              encoding="utf-8")
     (saida / "LEIAME.md").write_text(LEIAME.format(
         ente=prov["ente"]["nome"] or "a cidade", uf=prov["ente"]["uf"] or "", referencia=prov["data_referencia"],
-        commit=(prov["commit"] or "desconhecido")[:12]), encoding="utf-8")
+        commit=(prov["commit"] or "desconhecido")[:12]) + _regras_mantidas(prov), encoding="utf-8")
     return linhas

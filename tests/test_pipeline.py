@@ -885,3 +885,54 @@ def test_404_no_detalhe_nao_trava_a_fila():
     assert falso.consultados == [2]
     assert tram == [{"id": 2, "nome": "Encaminhado à Comissão", "data": "2026-02-01", "verificado_em": hoje,
                      "sem_detalhe": True}]
+
+
+def test_regra_que_falha_mantem_os_casos(banco, monkeypatch, tmp_path):
+    """Regra que quebra numa atualização não apaga nem desativa os casos dela: ficam como estavam no
+    banco anterior, a execução registra o erro e a proveniência e o LEIAME do pacote dizem desde quando."""
+    from slf import pacote, sinais
+    from slf.consultas import Consulta
+
+    def ativos():
+        return sorted(r[0] for r in _todos(banco, "select id from sinais.ocorrencia "
+                                                  "where regra_id = 'R05' and ativo"))
+
+    antes = ativos()
+    linhas_antes = _todos(banco, "select * from sinais.ocorrencia where regra_id = 'R05' order by id")
+    referencia = str(_um(banco, "select data from core.referencia")[0])
+    assert antes
+
+    originais = sinais.carregar_regras()
+    monkeypatch.setattr(sinais, "carregar_regras", lambda: [
+        {**r, "sql": "select quebrado"} if r["id"] == "R05" else r for r in originais])
+    processar.atualizar()
+
+    assert ativos() == antes
+    assert _todos(banco, "select * from sinais.ocorrencia where regra_id = 'R05' order by id") == linhas_antes
+    assert [(r[0], str(r[1])) for r in _todos(banco, "select regra_id, desde from sinais.erro")] == [
+        ("R05", referencia)]
+    # as outras regras seguem calculadas agora
+    assert _um(banco, "select count(*) from sinais.ocorrencia where regra_id <> 'R05' and ativo")[0] > 0
+
+    _, meta, eventos = _execucao_processar()
+    falhou = [e for e in eventos if e["codigo"] == "regra.falhou"]
+    assert len(falhou) == 1 and falhou[0]["tipo"] == "erro" and falhou[0]["passo"] == "regras"
+    assert falhou[0]["mensagem"].startswith("regra R05 falhou; os casos dela ficam como estavam")
+    assert meta["situacao"] == "com_problemas"
+
+    con = duckdb.connect(str(banco), read_only=True)
+    try:
+        regras = {r["id"]: r for r in Consulta(con, "publico", {}).proveniencia()["regras"]}
+    finally:
+        con.close()
+    assert regras["R05"]["mantida_do_banco_anterior"] is True and regras["R05"]["desde"] == referencia
+    assert "mantida_do_banco_anterior" not in regras["R07"]
+
+    pacote.montar_pacote(tmp_path / "pacote")
+    leiame = (tmp_path / "pacote" / "LEIAME.md").read_text(encoding="utf-8")
+    assert "R05" in leiame and referencia in leiame
+
+    # falhando de novo, o "desde" continua sendo o da última vez em que a regra rodou
+    processar.atualizar()
+    assert ativos() == antes
+    assert str(_um(banco, "select desde from sinais.erro where regra_id = 'R05'")[0]) == referencia
