@@ -10,18 +10,32 @@ COLETORES = ("transferegov", "siconfi", "pncp", "camara", "congresso", "tce")
 
 
 def coletar(fontes) -> list[str]:
+    import httpx
+
+    from . import diagnostico
     from .coletores import camara, congresso, pncp, siconfi, tce, transferegov
     mods = {"transferegov": transferegov, "siconfi": siconfi, "pncp": pncp, "camara": camara,
             "congresso": congresso, "tce": tce}
     falhas = []
-    for nome in fontes:
-        print(f"Coletando {nome}…")
-        try:
-            mods[nome].coletar()
-        except Exception as e:  # uma fonte falhar não para as outras
-            falhas.append(nome)
-            print(f"  {nome} falhou: {e}")
-            traceback.print_exc(limit=2)
+    with diagnostico.execucao("coleta") as ex:
+        for nome in fontes:
+            print(f"Coletando {nome}…")
+            try:
+                mods[nome].coletar()
+            except Exception as e:  # uma fonte falhar não para as outras
+                falhas.append(nome)
+                print(f"  {nome} falhou: {e}")
+                traceback.print_exc(limit=2)
+                try:
+                    arquivo = None
+                    if isinstance(e, httpx.HTTPStatusError):
+                        arquivo = ex.resposta(f"{nome}-resposta", e.response.content,
+                                              e.response.headers.get("content-type"),
+                                              descricao=f"Corpo da resposta que fez {nome} falhar")
+                    mensagem = f"{type(e).__name__}: {e}"[:300] + "; vale a coleta anterior"
+                    diagnostico.registrar("erro", "coleta.fonte_falhou", mensagem, fonte=nome, arquivo=arquivo)
+                except Exception as erro:  # noqa: BLE001 (o diagnóstico nunca para as outras fontes)
+                    print(f"  aviso: não registrei a falha de {nome} no diagnóstico ({erro})")
     return falhas
 
 

@@ -629,3 +629,63 @@ def test_camara_vazia_nao_vira_coleta_boa(banco, api_falsa, monkeypatch):
 
 def test_pedido_tem_teste_de_volume():
     assert "pedido" in processar.TABELAS_VOLUME
+
+
+def test_fonte_que_falha_vira_evento_e_as_outras_seguem(api_falsa, monkeypatch):
+    import httpx
+
+    from slf import config
+    from slf.coletores import transferegov
+
+    def quebrar():
+        pedido = httpx.Request("GET", "https://exemplo.test/x")
+        resposta = httpx.Response(500, content=b"<html>fora do ar</html>",
+                                  headers={"Content-Type": "text/html"}, request=pedido)
+        raise httpx.HTTPStatusError("Server error '500'", request=pedido, response=resposta)
+
+    monkeypatch.setattr(transferegov, "coletar", quebrar)
+    assert cli.coletar(cli.COLETORES) == ["transferegov"]
+    for fonte in ("siconfi", "pncp", "camara", "congresso", "tce"):
+        assert ultima_coleta_boa(fonte) is not None, fonte
+    assert ultima_coleta_boa("transferegov") is None
+    pasta = next(d for d in config.DIAG.iterdir() if d.name.endswith("-coleta"))
+    meta = json.loads((pasta / "execucao.json").read_text())
+    assert meta["situacao"] == "com_problemas"
+    eventos = [json.loads(x) for x in (pasta / "eventos.jsonl").read_text().splitlines()]
+    falhou = [e for e in eventos if e["codigo"] == "coleta.fonte_falhou"]
+    assert len(falhou) == 1 and falhou[0]["fonte"] == "transferegov" and falhou[0]["tipo"] == "erro"
+    assert falhou[0]["arquivo"] == "transferegov-resposta.html"
+    assert falhou[0]["mensagem"].startswith("HTTPStatusError: ")
+    assert falhou[0]["mensagem"].endswith("; vale a coleta anterior")
+    assert "fora do ar" in (pasta / "transferegov-resposta.html").read_text()
+
+
+def test_coleta_no_mesmo_segundo_nao_reaproveita_pasta(monkeypatch):
+    from datetime import datetime
+
+    from slf import raw
+
+    fixo = datetime(2099, 1, 1, 10, 0, 0)
+    monkeypatch.setattr(raw, "agora", lambda: fixo)
+    a, b = raw.Coleta("x"), raw.Coleta("x")
+    assert a.dir != b.dir
+    assert a.dir.name == "2099-01-01T100000" and b.dir.name == "2099-01-01T100000-2"
+    a.concluir()
+    b.concluir()
+    assert ultima_coleta_boa("x") == b.dir
+
+
+def test_falha_ao_registrar_o_diagnostico_nao_para_as_outras_fontes(api_falsa, monkeypatch):
+    from slf import diagnostico
+    from slf.coletores import transferegov
+
+    def quebrar():
+        raise RuntimeError("fora do ar")
+
+    def sem_registro(*a, **k):
+        raise OSError("disco cheio")
+
+    monkeypatch.setattr(transferegov, "coletar", quebrar)
+    monkeypatch.setattr(diagnostico, "registrar", sem_registro)
+    assert cli.coletar(("transferegov", "siconfi")) == ["transferegov"]
+    assert ultima_coleta_boa("siconfi") is not None

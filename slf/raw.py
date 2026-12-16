@@ -17,8 +17,19 @@ class Coleta:
     def __init__(self, fonte: str):
         self.fonte = fonte
         self.inicio = agora()
-        self.dir = RAW / fonte / self.inicio.strftime("%Y-%m-%dT%H%M%S")
-        self.dir.mkdir(parents=True, exist_ok=True)
+        # Nunca reaproveita uma pasta: duas coletas no mesmo segundo ganham -2, -3. O nome continua
+        # ordenando depois do original, que é o que ultima_coleta_boa e podar esperam.
+        base = self.inicio.strftime("%Y-%m-%dT%H%M%S")
+        (RAW / fonte).mkdir(parents=True, exist_ok=True)
+        n = 1
+        while True:
+            destino = RAW / fonte / (base if n == 1 else f"{base}-{n}")
+            try:
+                destino.mkdir(exist_ok=False)
+                break
+            except FileExistsError:
+                n += 1
+        self.dir = destino
         self.manifest = self.dir / "manifest.jsonl"
 
     def salvar(self, nome: str, dados, url: str = "", params: dict | None = None) -> Path:
