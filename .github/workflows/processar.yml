@@ -39,6 +39,10 @@ jobs:
         (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')))
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Por garantia (D45, ajuste de 16/12/2026): a regra do GitHub diz que um workflow_run só lê cache; este
+    # job gravava mesmo assim, mas se passar a ser negado o site congela nos dados antigos sem erro nenhum.
+    # O filtro acima barra fork: só roda depois da coleta ou de um push deste repositório.
+    cache-mode: write
     permissions:
       contents: write   # só para a Release do pacote de dados abertos (desligada sem PUBLICAR_RELEASE)
     env:

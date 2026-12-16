@@ -663,7 +663,9 @@ scopes", e o job ficou verde. Desde 26/06/2026 o Actions só grava cache, por pa
 dois jobs do `publicar` passaram a declarar `cache-mode: write`. O risco que a regra do GitHub cobre
 (cache gravado a partir de código de fora) não se aplica: o job só roda depois de um `processar` deste
 repositório. O `processar`, que também é `workflow_run`, gravou os caches dele nesse mesmo dia sem a
-chave; fica como está até a prova do `publicar`, e depois recebe a mesma linha por garantia.
+chave. Com o `publicar` provado (os dois caches gravados no push seguinte), o job do `processar`
+recebeu a mesma linha por garantia: se o GitHub passasse a negar, o site ficaria nos dados antigos sem
+erro nenhum.
 
 **Onde está.** `slf/diagnostico.py` e `slf diagnostico ...` em `slf/cli.py`; os eventos saem de
 `slf/cli.py` (coleta), `slf/coletores/pncp.py`, `slf/coletores/camara.py`, `slf/processar.py` e
