@@ -18,6 +18,9 @@ from datetime import date
 from pathlib import PurePosixPath
 from urllib.parse import urlparse
 
+import httpx
+
+from .. import diagnostico
 from ..config import ente
 from ..http import Cliente
 from ..raw import Coleta, ultima_coleta_boa
@@ -67,10 +70,31 @@ def _anteriores() -> dict:
     return {t["id"]: t for t in json.loads(arq.read_text(encoding="utf-8"))}
 
 
+def _parado(t: dict) -> bool:
+    """Situação que só se revê uma vez por mês: no Executivo, arquivado ou sem página de detalhe (404)."""
+    return bool(t.get("sem_detalhe")) or t.get("nome") in PARADOS
+
+
+def _avisar(codigo: str, mensagem: str, quantidade: int | None = None) -> None:
+    """Aviso no diagnóstico da coleta. O diagnóstico nunca derruba a coleta: se der erro, vira print."""
+    try:
+        diagnostico.registrar("aviso", codigo, mensagem, fonte="camara", quantidade=quantidade)
+    except Exception as erro:  # noqa: BLE001
+        print(f"  aviso: não registrei {codigo} no diagnóstico ({erro})")
+
+
+def _parou() -> None:
+    print("  camara: 5 falhas seguidas no detalhe dos pedidos, parando as consultas desta coleta")
+    _avisar("camara.detalhe_parou", "5 falhas seguidas no detalhe dos pedidos; as consultas de situação pararam "
+            "nesta coleta e o que faltou fica para a próxima")
+
+
 def _tramitacoes(cli: Cliente, api: str, proposicoes: list, anteriores: dict, limite: int) -> tuple[list, int]:
     """Último passo de tramitação de cada pedido, aos poucos: até `limite` consultas por coleta. Primeiro os
     pedidos sem situação, do mais novo ao mais antigo; depois os que ainda andam na Câmara; por último os
-    parados (no Executivo ou arquivados) vistos há mais de um mês. O resto vem da coleta anterior."""
+    parados (no Executivo ou arquivados) vistos há mais de um mês. O resto vem da coleta anterior.
+    Pedido cujo detalhe a Câmara não tem (404) fica marcado `sem_detalhe` e entra na vez dos parados: sem
+    isso, os mesmos pedidos sem página voltavam à frente da fila a cada coleta e travavam os outros."""
     hoje = date.today()
     pedidos = [p for p in proposicoes if p.get("especie") in PEDIDOS and p.get("ID") is not None]
 
@@ -78,29 +102,45 @@ def _tramitacoes(cli: Cliente, api: str, proposicoes: list, anteriores: dict, li
         t = anteriores.get(p["ID"])
         if t is None:
             return (0, -(p.get("ano") or 0), -(p.get("numero") or 0))
-        return (1 if t.get("nome") not in PARADOS else 2, t.get("verificado_em") or "")
+        return (2 if _parado(t) else 1, t.get("verificado_em") or "")
 
     def precisa(p):
         t = anteriores.get(p["ID"])
-        if t is None or t.get("nome") not in PARADOS:
+        if t is None or not _parado(t) or not t.get("verificado_em"):
             return True
         return (hoje - date.fromisoformat(t["verificado_em"])).days >= REVER_DIAS
 
-    novos, falhas_seguidas = {}, 0
+    novos, falhas_seguidas, sem_detalhe = {}, 0, 0
     for p in sorted(filter(precisa, pedidos), key=fila)[:limite]:
         try:
             det = cli.get_json(f"{api}/proposicao/{p['ID']}")
             falhas_seguidas = 0
+        except httpx.HTTPStatusError as erro:
+            if erro.response.status_code != 404:
+                falhas_seguidas += 1
+                if falhas_seguidas >= 5:
+                    _parou()
+                    break
+                continue
+            # a Câmara respondeu e não tem a página: não é falha de rede, e a situação que já havia fica
+            antes = anteriores.get(p["ID"]) or {}
+            novos[p["ID"]] = {"id": p["ID"], "nome": antes.get("nome"), "data": antes.get("data"),
+                              "verificado_em": hoje.isoformat(), "sem_detalhe": True}
+            falhas_seguidas, sem_detalhe = 0, sem_detalhe + 1
+            continue
         except Exception:  # noqa: BLE001 (sem detalhe, o pedido fica sem situação nesta coleta)
             falhas_seguidas += 1
             if falhas_seguidas >= 5:
-                print("  camara: 5 falhas seguidas no detalhe dos pedidos, parando as consultas desta coleta")
+                _parou()
                 break
             continue
         det = det[0] if isinstance(det, list) and det else det if isinstance(det, dict) else {}
         u = det.get("ultima_tramitacao") or {}
         novos[p["ID"]] = {"id": p["ID"], "nome": u.get("nome_tramitacao"), "data": u.get("data_tramitacao"),
                           "verificado_em": hoje.isoformat()}
+    if sem_detalhe:
+        _avisar("camara.sem_detalhe", f"{sem_detalhe} pedidos sem página de detalhe na Câmara (404); ficam com a "
+                f"situação que já tinham e voltam a ser consultados em {REVER_DIAS} dias", sem_detalhe)
     ids = sorted({p["ID"] for p in pedidos})
     return [novos.get(i) or anteriores[i] for i in ids if i in novos or i in anteriores], len(novos)
 

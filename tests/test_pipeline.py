@@ -424,11 +424,12 @@ def test_tramitacao_aos_poucos(api_falsa, monkeypatch):
         return sorted(consultados), sorted(t["id"] for t in tram)
 
     monkeypatch.setenv("SLF_CAMARA_TRAMITACOES", "3")
-    assert coletar_camara() == ([9004, 9005, 9007], [9004, 9007])
+    assert coletar_camara() == ([9004, 9005, 9007], [9004, 9005, 9007])
     monkeypatch.setenv("SLF_CAMARA_TRAMITACOES", "100")
-    # 9004 já está no Executivo e foi visto hoje: fica; 9007 ainda está na pauta: consulta de novo
-    assert coletar_camara() == ([9001, 9002, 9003, 9005, 9007], [9001, 9002, 9003, 9004, 9007])
-    assert coletar_camara() == ([9003, 9005, 9007], [9001, 9002, 9003, 9004, 9007])
+    # 9004 já está no Executivo e foi visto hoje: fica; 9007 ainda está na pauta: consulta de novo;
+    # 9005 não tem página de detalhe (404): marcado hoje, só volta à fila daqui a um mês
+    assert coletar_camara() == ([9001, 9002, 9003, 9007], [9001, 9002, 9003, 9004, 9005, 9007])
+    assert coletar_camara() == ([9003, 9007], [9001, 9002, 9003, 9004, 9005, 9007])
 
 def test_area_de_cada_plano(banco):
     """A área é a função do orçamento que o Transferegov põe no plano, sem o código. Plano com mais de
@@ -829,3 +830,58 @@ def test_compra_que_falha_fica_fora_da_conta_de_licitacao(api_falsa, monkeypatch
     com = [e for e in ev if e["codigo"] == "pncp.coleta_com_falhas"]
     assert len(com) == 1 and com[0]["passo"] == "staging" and com[0]["fonte"] == "pncp"
     assert com[0]["quantidade"] == 1 and "R07" in com[0]["mensagem"]
+
+
+def test_404_no_detalhe_nao_trava_a_fila():
+    """Seis pedidos sem página de detalhe (404) à frente da fila não param as consultas nem voltam à
+    frente na coleta seguinte: ficam marcados e só são revistos depois de um mês."""
+    from datetime import date, timedelta
+
+    import httpx
+
+    from slf import diagnostico
+    from slf.coletores import camara
+
+    class ClienteFalso:
+        def __init__(self):
+            self.consultados = []
+
+        def get_json(self, url, params=None):
+            pid = int(url.rsplit("/", 1)[1])
+            self.consultados.append(pid)
+            if pid != 1:
+                pedido = httpx.Request("GET", url)
+                raise httpx.HTTPStatusError("404", request=pedido, response=httpx.Response(404, request=pedido))
+            return {"ultima_tramitacao": {"nome_tramitacao": "Arquivado", "data_tramitacao": "2026-01-10"}}
+
+    # do mais novo (7) ao mais antigo (1): os seis primeiros da fila dão 404, o sétimo responde
+    proposicoes = [{"ID": n, "especie": "Pedido de Providência", "ano": 2026, "numero": n} for n in range(1, 8)]
+    hoje = date.today().isoformat()
+
+    falso = ClienteFalso()
+    with diagnostico.execucao("coleta") as ex:
+        tram, consultadas = camara._tramitacoes(falso, "http://camara", proposicoes, {}, 100)
+    assert falso.consultados == [7, 6, 5, 4, 3, 2, 1] and consultadas == 7
+    por_id = {t["id"]: t for t in tram}
+    assert por_id[1]["nome"] == "Arquivado" and "sem_detalhe" not in por_id[1]
+    for n in range(2, 8):
+        assert por_id[n] == {"id": n, "nome": None, "data": None, "verificado_em": hoje, "sem_detalhe": True}
+    eventos = [json.loads(x) for x in (ex.dir / "eventos.jsonl").read_text(encoding="utf-8").splitlines()]
+    avisos = [e for e in eventos if e["codigo"] == "camara.sem_detalhe"]
+    assert len(avisos) == 1 and avisos[0]["tipo"] == "aviso" and avisos[0]["quantidade"] == 6
+    assert not [e for e in eventos if e["codigo"] == "camara.detalhe_parou"]
+
+    # na coleta seguinte, com esse resultado como anterior, nenhum dos seis é consultado
+    falso = ClienteFalso()
+    tram, consultadas = camara._tramitacoes(falso, "http://camara", proposicoes, por_id, 100)
+    assert falso.consultados == [] and consultadas == 0 and len(tram) == 7
+
+    # depois de um mês voltam à fila, e quem tinha situação antes do 404 continua com ela
+    velho = (date.today() - timedelta(days=camara.REVER_DIAS)).isoformat()
+    antes = {2: {"id": 2, "nome": "Encaminhado à Comissão", "data": "2026-02-01", "verificado_em": velho,
+                 "sem_detalhe": True}}
+    falso = ClienteFalso()
+    tram, _ = camara._tramitacoes(falso, "http://camara", proposicoes[1:2], antes, 100)
+    assert falso.consultados == [2]
+    assert tram == [{"id": 2, "nome": "Encaminhado à Comissão", "data": "2026-02-01", "verificado_em": hoje,
+                     "sem_detalhe": True}]
