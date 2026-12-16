@@ -24,6 +24,14 @@ def _um(db, sql, params=None):
         con.close()
 
 
+def _todos(db, sql):
+    con = duckdb.connect(str(db), read_only=True)
+    try:
+        return con.execute(sql).fetchall()
+    finally:
+        con.close()
+
+
 def _ocorrencias(db, regra: str) -> dict:
     con = duckdb.connect(str(db), read_only=True)
     try:
@@ -757,3 +765,67 @@ def test_falha_ao_registrar_o_diagnostico_nao_para_as_outras_fontes(api_falsa, m
     monkeypatch.setattr(diagnostico, "registrar", sem_registro)
     assert cli.coletar(("transferegov", "siconfi")) == ["transferegov"]
     assert ultima_coleta_boa("siconfi") is not None
+
+
+def test_compra_que_falha_fica_fora_da_conta_de_licitacao(api_falsa, monkeypatch):
+    import httpx
+    import yaml
+    from conftest import responder
+
+    import slf.http
+    from slf import config
+    from slf.coletores import pncp
+
+    monkeypatch.setattr(pncp.time, "sleep", lambda s: None)
+
+    def sem_a_compra_10(request):
+        if request.url.path.endswith("/compras/2024/10"):
+            return httpx.Response(404)  # a compra do contrato 1 nunca responde
+        return responder(request)
+
+    monkeypatch.setattr(slf.http.httpx, "Client",
+                        lambda **kw: httpx._client.Client(transport=httpx.MockTransport(sem_a_compra_10), **kw))
+    assert cli.coletar(cli.COLETORES) == []
+    processar.atualizar()
+
+    chave = "89814693000160-2-000001/2024"
+    assert _um(DB, "select contratacao_direta from core.contrato where id = ?", [chave]) == (None,)
+    assert _um(DB, "select count(*) from core.contrato where id <> ? and ano = 2024 "
+                   "and contratacao_direta is not null", [chave]) == (3,)
+
+    # no fornecedor, o contrato sem compra sai da base do percentual sem licitação
+    com_compra, total = _um(DB, "select valor_com_compra, valor_total from core.fornecedor where ni = "
+                                "(select fornecedor_ni from core.contrato where id = ?)", [chave])
+    assert com_compra < total
+
+    # a conta da R07 (o SQL da regra sem o having) deixa de fora o contrato sem compra
+    regra = yaml.safe_load((config.REGRAS / "R07-contratacao-direta.yaml").read_text(encoding="utf-8"))
+    sql = regra["sql"].split("having")[0]
+    con = duckdb.connect(str(DB), read_only=True)
+    try:
+        linhas = con.execute(f"select chave, evidencia from ({sql}) where chave = '89814693000160/2024'").fetchall()
+    finally:
+        con.close()
+    evidencia = linhas[0][1]
+    assert evidencia["contratos"] == 3 and evidencia["sem_compra"] == 1
+    r07 = _ocorrencias(DB, "R07").get("89814693000160/2024")
+    if r07:
+        assert r07["evidencia"]["contratos"] == 3 and r07["evidencia"]["sem_compra"] == 1
+    assert dict(_todos(DB, "select id, versao from sinais.regra"))["R07"] == 2
+
+    def eventos(sufixo):
+        pasta = sorted(d for d in config.DIAG.iterdir() if d.name.endswith(sufixo))[-1]
+        arq = pasta / "eventos.jsonl"
+        return pasta, [json.loads(x) for x in arq.read_text().splitlines()]
+
+    pasta, ev = eventos("-coleta")
+    falhou = [e for e in ev if e["codigo"] == "pncp.compra_falhou"]
+    assert len(falhou) == 1 and falhou[0]["tipo"] == "aviso" and falhou[0]["fonte"] == "pncp"
+    assert falhou[0]["quantidade"] == 1
+    assert "89814693000160-1-000010/2024" in (pasta / falhou[0]["arquivo"]).read_text()
+    assert not [e for e in ev if e["codigo"] == "pncp.termos_falhou"]
+
+    _, ev = eventos("-processar")
+    com = [e for e in ev if e["codigo"] == "pncp.coleta_com_falhas"]
+    assert len(com) == 1 and com[0]["passo"] == "staging" and com[0]["fonte"] == "pncp"
+    assert com[0]["quantidade"] == 1 and "R07" in com[0]["mensagem"]

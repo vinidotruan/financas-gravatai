@@ -181,8 +181,11 @@ select c.id, c.compra_id, so_digitos(c.orgao_cnpj) as orgao_cnpj, c.orgao_nome, 
        d(c.data_assinatura) as data_assinatura, d(c.vigencia_inicio) as vigencia_inicio,
        d(c.vigencia_fim) as vigencia_fim, try_cast(c.publicado_em as timestamp) as publicado_em,
        k.modalidade, k.amparo,
-       coalesce(k.modalidade in ('Dispensa', 'Inexigibilidade')
-                or k.amparo ilike '%art. 74%' or k.amparo ilike '%art. 75%', false) as contratacao_direta,
+       -- sem a compra no staging não se sabe se houve licitação: fica nulo, nunca "com licitação"
+       case when k.id is null then null
+            else coalesce(k.modalidade in ('Dispensa', 'Inexigibilidade')
+                          or k.amparo ilike '%art. 74%' or k.amparo ilike '%art. 75%', false) end
+         as contratacao_direta,
        coalesce(k.amparo ilike '%75, VIII%', false) as emergencial
 from staging.pn_contratos c
 left join core.compra k on k.id = c.compra_id
@@ -264,6 +267,8 @@ with pncp as (
          arg_max(tipo_pessoa, (data_assinatura, tipo_pessoa)) as tipo_pessoa,
          bool_or(pessoa_fisica) as pessoa_fisica, count(*) as contratos, round(sum(valor_global), 2) as valor_total,
          round(sum(case when contratacao_direta then valor_global else 0 end), 2) as valor_direto,
+         -- só o que tem a compra conhecida entra na base do percentual sem licitação
+         round(coalesce(sum(valor_global) filter (where contratacao_direta is not null), 0), 2) as valor_com_compra,
          min(data_assinatura) as primeiro_contrato, max(data_assinatura) as ultimo_contrato
   from core.contrato where fornecedor_ni is not null and fornecedor_ni <> '' group by fornecedor_ni
 ),
@@ -276,7 +281,8 @@ select left(md5(coalesce(p.ni, t.ni)), 12) as id, coalesce(p.ni, t.ni) as ni, co
        coalesce(p.tipo_pessoa, 'PJ') as tipo_pessoa,
        coalesce(p.pessoa_fisica, false) or coalesce(t.pessoa_fisica, false) as pessoa_fisica,
        coalesce(p.contratos, 0) as contratos, coalesce(p.valor_total, 0) as valor_total,
-       coalesce(p.valor_direto, 0) as valor_direto, p.primeiro_contrato, p.ultimo_contrato,
+       coalesce(p.valor_direto, 0) as valor_direto, coalesce(p.valor_com_compra, 0) as valor_com_compra,
+       p.primeiro_contrato, p.ultimo_contrato,
        coalesce(t.pago_total, 0) as pago_total, coalesce(t.repasse, false) as repasse
 from pncp p full outer join tce t on t.ni = p.ni
 where p.ni is not null or not t.pessoa_fisica;

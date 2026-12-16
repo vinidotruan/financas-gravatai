@@ -1,6 +1,6 @@
 id: R07
 nome: Contratação direta alta
-versao: 1
+versao: 2
 area: compras
 severidade: atencao
 base_legal: Lei 14.133/2021, arts. 72 a 75 (licitação é a regra; contratação direta, exceção)
@@ -8,7 +8,7 @@ limiar: mais de 50% do valor contratado no ano sem licitação, por órgão
 pode_ser_normal_se: Ano de calamidade (2024, enchente) ou serviços de fornecedor exclusivo.
 como_verificar: Lista dos maiores contratos diretos do ano e as justificativas de cada um.
 observado: {rotulo: Valor contratado sem licitação, formato: pct}
-resumo: "{diretos} de {contratos} contratos sem licitação no ano: {valor_direto|brl} de {valor_total|brl}."
+resumo: "{diretos} de {contratos} contratos com a compra conhecida foram sem licitação no ano: {valor_direto|brl} de {valor_total|brl}. {sem_compra} contratos ficaram de fora da conta por falta da compra de origem."
 fontes: [pncp]
 sql: |
   select orgao_cnpj || '/' || ano as chave,
@@ -17,10 +17,13 @@ sql: |
            as valor_observado,
          struct_pack(contratos := count(*), diretos := count(*) filter (where contratacao_direta),
                      valor_total := sum(valor_global),
-                     valor_direto := sum(case when contratacao_direta then valor_global else 0 end))
+                     valor_direto := sum(case when contratacao_direta then valor_global else 0 end),
+                     sem_compra := (select count(*) from core.contrato s
+                                    where s.orgao_cnpj = c.orgao_cnpj and s.ano = c.ano
+                                      and s.contratacao_direta is null))
            as evidencia,
          make_date(ano, 12, 31) as quando
-  from core.contrato
-  where ano is not null
+  from core.contrato c
+  where ano is not null and contratacao_direta is not null
   group by orgao_cnpj, ano
   having sum(case when contratacao_direta then valor_global else 0 end) > 0.5 * sum(valor_global)

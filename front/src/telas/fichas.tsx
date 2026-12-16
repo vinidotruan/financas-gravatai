@@ -218,6 +218,7 @@ export function TelaFornecedor({ id }: { id: string }) {
                         <span class="chips">
                           {c.emergencial && <span class="chip atencao">emergencial</span>}
                           {c.contratacao_direta && <span class="chip">sem licitação</span>}
+                          {c.contratacao_direta === null && <span class="chip">licitação não informada</span>}
                           {c.valor_global !== c.valor_inicial && <span class="chip">inicial {brl(c.valor_inicial)}</span>}
                         </span>
                         <span class="apagado pequeno">{c.unidade || c.orgao_nome}</span>

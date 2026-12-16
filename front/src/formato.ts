@@ -129,6 +129,7 @@ export const CAMPOS: Record<string, [string, Formato] | null> = {
   diretos: ['Contratos sem licitação', 'int'],
   valor_total: ['Valor contratado no ano', 'brl'],
   valor_direto: ['Valor sem licitação', 'brl'],
+  sem_compra: ['Contratos fora da conta, sem a compra de origem', 'int'],
   fornecedor: ['Fornecedor (CNPJ ou CPF)', 'doc'],
   tipo_pessoa: null,
   pessoa_fisica: null,

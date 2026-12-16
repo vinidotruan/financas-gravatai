@@ -4,6 +4,7 @@ from __future__ import annotations
 import time
 from datetime import date, timedelta
 
+from .. import diagnostico
 from ..config import ente
 from ..http import Cliente
 from ..raw import Coleta
@@ -70,6 +71,25 @@ def _cada_um(chaves: list, buscar, pausa_antes_de_repetir: float = 30) -> tuple[
     return linhas, restantes
 
 
+def _avisar_falhas(codigo: str, o_que: str, falhas: list, arquivo_csv: str) -> None:
+    """Registra no diagnóstico o que falhou mesmo na segunda tentativa. Só avisa se houve falha, e o
+    diagnóstico nunca derruba a coleta: se der erro, vira print."""
+    if not falhas:
+        return
+    try:
+        ex = diagnostico.atual()
+        arquivo = None
+        if ex is not None:
+            arquivo = ex.dump_csv(arquivo_csv, [{"chave": f["chave"], "erro": f["erro"]} for f in falhas],
+                                  descricao=f"{o_que} que o PNCP não devolveu, com o motivo")
+        diagnostico.registrar(
+            "aviso", codigo,
+            f"{len(falhas)} {o_que} não vieram do PNCP nem na segunda tentativa; ficam de fora até a próxima coleta",
+            fonte="pncp", quantidade=len(falhas), arquivo=arquivo)
+    except Exception as erro:  # noqa: BLE001
+        print(f"  aviso: não registrei {codigo} no diagnóstico ({erro})")
+
+
 def coletar() -> Coleta:
     cfg = ente()
     col = Coleta("pncp")
@@ -109,6 +129,8 @@ def coletar() -> Coleta:
         # o que falhou mesmo na segunda tentativa fica registrado na coleta, com o motivo
         col.salvar("falhas", [{"etapa": "compra", **f} for f in falhas_compras]
                    + [{"etapa": "termos", **f} for f in falhas_termos])
+        _avisar_falhas("pncp.compra_falhou", "compras", falhas_compras, "pncp-compras-falharam")
+        _avisar_falhas("pncp.termos_falhou", "termos aditivos", falhas_termos, "pncp-termos-falharam")
         col.concluir()
     finally:
         cli.fechar()

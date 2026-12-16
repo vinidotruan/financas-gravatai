@@ -138,9 +138,11 @@ caso (ou a regra) está errado. O texto completo de cada uma está no YAML e em 
 - **Pode ser normal:** o edital saiu em outro meio e o PNCP serviu só de registro posterior.
 - **Como refutar:** a data de publicação no diário oficial do município e a plataforma da licitação.
 
-### R07 · Contratação direta alta · versão 1
+### R07 · Contratação direta alta · versão 2
 
-- **Testa:** órgão que contratou mais sem licitação do que com licitação no ano.
+- **Testa:** órgão que contratou mais sem licitação do que com licitação no ano. Só entram na conta os
+  contratos cuja compra de origem está nos dados; contrato sem a compra (por exemplo, quando a consulta ao
+  PNCP falhou) não é contado como "com licitação" e a evidência diz quantos ficaram de fora.
 - **Limiar:** mais de 50% do valor contratado no ano sem licitação, por órgão.
 - **Pode ser normal:** ano de calamidade (2024, enchente); fornecedor exclusivo.
 - **Como refutar:** os maiores contratos diretos do ano e a justificativa de cada um.

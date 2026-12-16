@@ -174,7 +174,7 @@ export interface ContratoFicha {
   categoria: string
   modalidade: string | null
   amparo: string | null
-  contratacao_direta: boolean
+  contratacao_direta: boolean | null
   emergencial: boolean
   valor_inicial: number
   valor_global: number

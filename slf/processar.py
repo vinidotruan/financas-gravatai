@@ -209,7 +209,27 @@ def carregar_staging(con) -> dict:
     _carregar_fotos(con)
     origem["tce"] = _carregar_tce(con)
     _carregar_repasses(con)
+    _avisar_coleta_pncp_com_falhas()
     return origem
+
+
+def _avisar_coleta_pncp_com_falhas() -> None:
+    """Se a coleta do PNCP usada tem falhas.json não vazio, avisa: os contratos das compras que falharam
+    ficam fora da conta de licitação da R07. Falha aqui vira print: não derruba o processar."""
+    try:
+        pasta = ultima_coleta_boa("pncp")
+        arq = pasta / "falhas.json" if pasta else None
+        if not arq or not arq.exists():
+            return
+        falhas = json.loads(arq.read_text(encoding="utf-8"))
+        if not falhas:
+            return
+        _diag("aviso", "pncp.coleta_com_falhas",
+              f"A coleta do PNCP usada ({pasta.name}) tem {len(falhas)} consultas que falharam; os contratos "
+              "dessas compras ficam fora da conta de licitação da R07",
+              fonte="pncp", passo="staging", quantidade=len(falhas))
+    except Exception as erro:  # noqa: BLE001
+        print(f"  aviso: não li as falhas da coleta do PNCP ({erro})")
 
 
 # Colunas do CSV do TCE-RS que entram no staging. O histórico fica de fora: pode trazer nome e CPF.

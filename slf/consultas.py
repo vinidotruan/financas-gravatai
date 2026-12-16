@@ -67,6 +67,12 @@ def _json(v):
     return json.loads(v) if isinstance(v, str) else v
 
 
+def _pct_direto(f: dict) -> float | None:
+    """Fatia do valor sem licitação, só sobre os contratos com a compra conhecida (sem a compra, não se sabe)."""
+    base = f.pop("valor_com_compra", None)
+    return f["valor_direto"] / base if base else None
+
+
 class Consulta:
     """Consultas sobre um banco aberto, num modo ("privado" ou "publico"), com a revisão aplicada."""
 
@@ -360,7 +366,7 @@ class Consulta:
                          [self._prefeitura()]):
             pagos.setdefault(p["ni"], {})[str(p["ano"])] = p["pago"]
         for f in linhas:
-            f["pct_direto"] = f["valor_direto"] / f["valor_total"] if f["valor_total"] else None
+            f["pct_direto"] = _pct_direto(f)
             f["pago_prefeitura"] = pagos.get(f["ni"], {})
         return sem_cpf([self._fornecedor_publico(f) for f in linhas])
 
@@ -369,7 +375,7 @@ class Consulta:
         if not linhas or (self.publico and linhas[0]["pessoa_fisica"]):
             return None
         f = linhas[0]
-        f["pct_direto"] = f["valor_direto"] / f["valor_total"] if f["valor_total"] else None
+        f["pct_direto"] = _pct_direto(f)
         contratos = self._q("""select id, compra_id, orgao_nome, unidade, ano, objeto, categoria, modalidade, amparo,
                                   contratacao_direta, emergencial, valor_inicial, valor_global, data_assinatura,
                                   vigencia_fim
