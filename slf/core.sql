@@ -20,13 +20,13 @@ create or replace macro funcoes_orcamento(x) as list_distinct(list_filter(list_t
 -- ===== Emendas Pix (Transferegov) =====
 create or replace table core.plano_acao as
 select
-  cast(id_plano_acao as bigint)                         as id_plano_acao,
+  try_cast(id_plano_acao as bigint)                     as id_plano_acao,
   codigo_plano_acao                                     as codigo_plano,
   so_digitos(numero_emenda_parlamentar_plano_acao)      as codigo_emenda,
   -- como o portal da prefeitura mostra: 2026/42710013 (o "formatado" do Transferegov vem com o nome do autor)
   left(so_digitos(numero_emenda_parlamentar_plano_acao), 4) || '/'
     || substr(so_digitos(numero_emenda_parlamentar_plano_acao), 5) as codigo_formatado,
-  cast(ano_plano_acao as integer)                       as ano,
+  try_cast(ano_plano_acao as integer)                   as ano,
   situacao_plano_acao                                   as situacao,
   motivo_impedimento_plano_acao                         as motivo_impedimento,
   nome_parlamentar_emenda_plano_acao                    as parlamentar,
@@ -55,21 +55,21 @@ with autor as (
   from core.plano_acao where codigo_autor is not null group by 1
 ),
 grafia as (
-  select 'camara' as casa, cast(id as varchar) as id_casa, nome, max(cast(legislatura as integer)) as leg_nome
+  select 'camara' as casa, cast(id as varchar) as id_casa, nome, max(try_cast(legislatura as integer)) as leg_nome
   from staging.cg_deputados where id is not null and nome is not null group by all
   union all
-  select 'senado', cast(codigo as varchar), nome, max(cast(legislatura as integer))
+  select 'senado', cast(codigo as varchar), nome, max(try_cast(legislatura as integer))
   from staging.cg_senadores where codigo is not null and nome is not null group by all
 ),
 pessoa as (
   select 'camara' as casa, cast(id as varchar) as id_casa,
-         arg_max(uf, cast(legislatura as integer)) as uf, max(cast(legislatura as integer)) as legislatura,
+         arg_max(uf, try_cast(legislatura as integer)) as uf, max(try_cast(legislatura as integer)) as legislatura,
          case when cast(id as varchar) in (select cast(id as varchar) from staging.cg_deputadas)
               then 'Deputada federal' else 'Deputado federal' end as cargo,
          'https://www.camara.leg.br/deputados/' || cast(id as varchar) as link
   from staging.cg_deputados where id is not null group by id
   union all
-  select 'senado', cast(codigo as varchar), uf, cast(legislatura as integer),
+  select 'senado', cast(codigo as varchar), uf, try_cast(legislatura as integer),
          case when sexo = 'Feminino' then 'Senadora' else 'Senador' end, link
   from staging.cg_senadores where codigo is not null
 )
@@ -102,7 +102,7 @@ with ob as (
   where numero_ordem_bancaria is not null
   group by id_dh
 )
-select cast(e.id_plano_acao as bigint) as id_plano_acao, e.numero_empenho, dh.id_dh,
+select try_cast(e.id_plano_acao as bigint) as id_plano_acao, e.numero_empenho, dh.id_dh,
        ob.numero_ob, ob.data_ob, n(dh.valor_dh) as valor
 from ob
 join staging.tg_documento_habil_especial dh on cast(dh.id_dh as varchar) = cast(ob.id_dh as varchar)
@@ -111,7 +111,7 @@ join staging.tg_empenho_especial e on cast(e.id_empenho as varchar) = cast(dh.id
 -- Todos os relatórios. Valores reais (18/11/2026): tipo 'Final' ou 'Parcial'; situacao
 -- 'DISPONIBILIZADO' (entregue) ou 'EM_ELABORACAO' (rascunho, ainda não conta como entregue).
 create or replace table core.relatorio_gestao as
-select cast(id_plano_acao as bigint) as id_plano_acao,
+select try_cast(id_plano_acao as bigint) as id_plano_acao,
        d(data_e_hora_relatorio_gestao_novo) as data,
        tipo_relatorio_gestao_novo as tipo,
        situacao_relatorio_gestao_novo as situacao,
@@ -120,14 +120,14 @@ select cast(id_plano_acao as bigint) as id_plano_acao,
 from staging.tg_relatorio_gestao_novo_especial;
 
 create or replace table core.prazo_plano as
-select cast(id_plano_acao as bigint) as id_plano_acao,
+select try_cast(id_plano_acao as bigint) as id_plano_acao,
        min(d(data_inicio_execucao_plano_trabalho)) as inicio,
        max(d(data_fim_execucao_plano_trabalho)) as fim,
        max(situacao_plano_trabalho) as situacao
 from staging.tg_plano_trabalho_especial group by 1;
 
 create or replace table core.meta as
-select cast(x.id_plano_acao as bigint) as id_plano_acao, x.nome_executor as executor,
+select try_cast(x.id_plano_acao as bigint) as id_plano_acao, x.nome_executor as executor,
        x.objeto_executor as objeto, m.nome_meta, m.desc_meta
 from staging.tg_executor_especial x
 left join staging.tg_meta_especial m on cast(m.id_executor as varchar) = cast(x.id_executor as varchar);
@@ -162,8 +162,8 @@ left join core.parlamentar pa using (codigo_autor);
 
 -- ===== Compras (PNCP) =====
 create or replace table core.compra as
-select id, so_digitos(orgao_cnpj) as orgao_cnpj, cast(ano as integer) as ano,
-       cast(sequencial as integer) as sequencial, modalidade, modo_disputa, amparo, objeto,
+select id, so_digitos(orgao_cnpj) as orgao_cnpj, try_cast(ano as integer) as ano,
+       try_cast(sequencial as integer) as sequencial, modalidade, modo_disputa, amparo, objeto,
        n(valor_estimado) as valor_estimado, try_cast(valor_homologado as double) as valor_homologado,
        try_cast(encerramento_propostas as timestamp) as encerramento_propostas,
        try_cast(publicado_em as timestamp) as publicado_em, situacao
@@ -171,7 +171,7 @@ from staging.pn_compras where id is not null;
 
 create or replace table core.contrato as
 select c.id, c.compra_id, so_digitos(c.orgao_cnpj) as orgao_cnpj, c.orgao_nome, c.unidade,
-       cast(c.ano as integer) as ano, cast(c.sequencial as integer) as sequencial, c.tipo, c.categoria,
+       try_cast(c.ano as integer) as ano, try_cast(c.sequencial as integer) as sequencial, c.tipo, c.categoria,
        c.processo, c.tipo_pessoa, so_digitos(c.fornecedor_ni) as fornecedor_ni, c.fornecedor_nome,
        -- MEI e empresário individual vêm como PJ, mas o nome é o do dono; contam como pessoa física
        -- (eh_pessoa_fisica, no topo). A fase 3 troca pela natureza jurídica. Logo abaixo, um
@@ -220,7 +220,7 @@ where not pessoa_fisica and fornecedor_ni in (select fornecedor_ni from core.con
 -- O TCE-RS manda CPF e CNPJ sem os zeros à esquerda: volta a 11 e 14 dígitos, para casar com o PNCP.
 -- O histórico do empenho (pode ter nome e CPF de pessoa física) não entra.
 create or replace table core.despesa as
-select cast(t.orgao_codigo as integer) as orgao, t.nome_orgao as orgao_nome,
+select try_cast(t.orgao_codigo as integer) as orgao, t.nome_orgao as orgao_nome,
        year(d(t.dt_operacao)) as ano, month(d(t.dt_operacao)) as mes, d(t.dt_operacao) as data,
        t.nr_empenho, t.nr_pagamento,
        -- sem documento: ni nulo (entra no total do mês, não vira credor nem soma com outro credor)
@@ -283,12 +283,12 @@ where p.ni is not null or not t.pessoa_fisica;
 
 -- ===== Contas (SICONFI) =====
 create or replace table core.pessoal as
-select cast(exercicio as integer) as exercicio, cast(periodo as integer) as periodo, anexo,
+select try_cast(exercicio as integer) as exercicio, try_cast(periodo as integer) as periodo, anexo,
        coluna, cod_conta, conta, n(valor) as valor
 from staging.sc_rgf;
 
 create or replace table core.receita as
-select cast(exercicio as integer) as exercicio, cast(periodo as integer) as periodo, anexo,
+select try_cast(exercicio as integer) as exercicio, try_cast(periodo as integer) as periodo, anexo,
        coluna, cod_conta, conta, n(valor) as valor
 from staging.sc_rreo;
 
@@ -324,7 +324,7 @@ group by r.exercicio, u.periodo;
 
 -- ===== Câmara de Vereadores =====
 create or replace table core.proposicao as
-select cast(id as bigint) as id, cast(ano as integer) as ano, cast(numero as integer) as numero, especie,
+select try_cast(id as bigint) as id, try_cast(ano as integer) as ano, try_cast(numero as integer) as numero, especie,
        sigla_especie, trim(ementa) as ementa, url, destinatario,
        try_cast(atualizado_em as timestamp) as atualizado_em
 from staging.cm_proposicoes
@@ -338,14 +338,14 @@ qualify row_number() over (partition by id order by atualizado_em desc nulls las
 -- A foto é a do cadastro, reduzida em data/fotos; quem não tem fica sem (o painel mostra as iniciais).
 create or replace table core.vereador as
 with assinou as (
-  select cast(id_autor as bigint) as id,
+  select try_cast(id_autor as bigint) as id,
          -- o nome e o partido do pedido mais recente (o partido muda com o tempo)
-         arg_max(nome, (cast(id_proposicao as bigint), nome)) as bruto,
-         arg_max(partido, (cast(id_proposicao as bigint), partido)) as partido
+         arg_max(nome, (try_cast(id_proposicao as bigint), nome)) as bruto,
+         arg_max(partido, (try_cast(id_proposicao as bigint), partido)) as partido
   from staging.cm_autores where id_autor is not null group by 1
 ),
 cadastro as (
-  select cast("ID" as bigint) as id, max(cargo) as cargo, max(partido) as partido
+  select try_cast("ID" as bigint) as id, max(cargo) as cargo, max(partido) as partido
   from staging.cm_parlamentares where "ID" is not null group by 1
 )
 select a.id,
@@ -367,7 +367,7 @@ select a.id,
 from assinou a left join cadastro c using (id);
 
 create or replace table core.bairro as
-select cast("ID" as bigint) as id, nome from staging.cm_bairros where "ID" is not null;
+select try_cast("ID" as bigint) as id, nome from staging.cm_bairros where "ID" is not null;
 
 -- Pedidos à prefeitura: pedidos de providência e indicações. O tema sai de slf/temas.yaml: a primeira
 -- regra (na ordem do arquivo) cuja expressão aparece na ementa; sem nenhuma, "Outros". A situação é o
@@ -380,36 +380,39 @@ select p.id, p.ano, p.numero, p.especie, p.sigla_especie, p.ementa, p.url,
                  order by t.ordem limit 1), 'Outros') as tema,
        tr.nome as situacao, d(tr.data) as situacao_data
 from core.proposicao p
-left join (select cast(id as bigint) as id, arg_max(nome, (verificado_em, data, nome)) as nome,
+left join (select try_cast(id as bigint) as id, arg_max(nome, (verificado_em, data, nome)) as nome,
                   arg_max(data, (verificado_em, data, nome)) as data
            from staging.cm_tramitacoes where id is not null group by 1) tr on tr.id = p.id
 where p.especie in ('Pedido de Providência', 'Indicação');
 
 create or replace table core.pedido_autor as
-select distinct cast(a.id_proposicao as bigint) as id_pedido, cast(a.id_autor as bigint) as id_vereador
+select distinct try_cast(a.id_proposicao as bigint) as id_pedido, try_cast(a.id_autor as bigint) as id_vereador
 from staging.cm_autores a
-join core.pedido p on p.id = cast(a.id_proposicao as bigint);
+join core.pedido p on p.id = try_cast(a.id_proposicao as bigint);
 
 -- Partido de cada pedido: o do autor naquela proposição, nunca o de hoje (o vereador pode ter trocado
 -- de partido depois). Um pedido conta uma vez por partido; comissão e Mesa Diretora não contam (D44).
 create or replace table core.pedido_partido as
-select distinct cast(a.id_proposicao as bigint) as id_pedido, trim(a.partido) as partido
+select distinct try_cast(a.id_proposicao as bigint) as id_pedido, trim(a.partido) as partido
 from staging.cm_autores a
-join core.pedido p on p.id = cast(a.id_proposicao as bigint)
-left join core.vereador v on v.id = cast(a.id_autor as bigint)
+join core.pedido p on p.id = try_cast(a.id_proposicao as bigint)
+left join core.vereador v on v.id = try_cast(a.id_autor as bigint)
 where coalesce(trim(a.partido), '') <> '' and coalesce(v.cargo, '') not in ('Comissão', 'Mesa Diretora');
 
 -- Bairro do pedido: o que a API da Câmara liga (fonte "camara") e o que a ementa diz logo depois da
 -- palavra "bairro" (fonte "ementa"), pelo nome oficial ou por um apelido de slf/bairros.yaml.
 create or replace table core.pedido_bairro as
 with padroes as (
-  select id as id_bairro, strip_accents(lower(nome)) as padrao from core.bairro
+  -- o nome oficial entra como texto literal (metacaracteres escapados); os apelidos são expressões regulares
+  select id as id_bairro,
+         regexp_replace(strip_accents(lower(nome)), '([.^$*+?()\[\]{}|\\])', '\\\1', 'g') as padrao
+  from core.bairro
   union all
   select b.id, a.padrao from staging.cm_bairro_apelido a
   join core.bairro b on strip_accents(lower(b.nome)) = strip_accents(lower(a.bairro))
 ),
 pela_api as (
-  select distinct cast(v.id_proposicao as bigint) as id_pedido, cast(v.id_bairro as bigint) as id_bairro
+  select distinct try_cast(v.id_proposicao as bigint) as id_pedido, try_cast(v.id_bairro as bigint) as id_bairro
   from staging.cm_proposicao_bairro v
 ),
 pelo_texto as (

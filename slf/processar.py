@@ -12,7 +12,7 @@ from pathlib import Path
 import duckdb
 import yaml
 
-from . import sinais
+from . import diagnostico, sinais
 from .config import DB, DB_TMP
 from .raw import coletas_fixadas, diferencas, ultima_coleta_boa
 
@@ -41,6 +41,15 @@ COLUNAS = {
     "sc_rgf": ["exercicio", "periodo", "anexo", "coluna", "cod_conta", "conta", "valor"],
     "sc_rreo": ["exercicio", "periodo", "anexo", "coluna", "cod_conta", "conta", "valor"],
 }
+
+
+def _diag(tipo: str, codigo: str, mensagem: str, **campos) -> None:
+    """Registra no diagnóstico da execução. O diagnóstico nunca derruba a etapa: se falhar, vira print."""
+    try:
+        diagnostico.registrar(tipo, codigo, mensagem, **campos)
+    except Exception as erro:  # noqa: BLE001
+        print(f"  aviso: não registrei {codigo} no diagnóstico ({erro})")
+
 
 def _pega(d, ks):
     for k in ks:
@@ -257,6 +266,9 @@ def _carregar_fotos(con):
                 img.save(FOTOS / chave, "JPEG", quality=82, optimize=True)
         except Exception as erro:  # noqa: BLE001 (foto estragada só fica de fora)
             print(f"  aviso: foto {arq.name} não abriu ({type(erro).__name__})")
+            _diag("aviso", "processar.foto_nao_abriu",
+                  f"A foto {arq.name} não abriu como imagem ({type(erro).__name__}); fica sem foto",
+                  fonte=arq.parent.parent.parent.name, passo="staging")
             continue
         chaves.append(chave)
     con.execute("create or replace table staging.fotos (chave varchar)")
@@ -320,9 +332,87 @@ TESTES_DUROS = [
 TABELAS_VOLUME = ["plano_acao", "contrato", "compra", "aditivo", "pessoal", "despesa", "pedido"]
 # Avisos não barram o banco: mostram o que ficou incompleto para alguém olhar.
 AVISOS = [
-    ("autor de emenda sem cadastro no Congresso (aparece sem cargo)",
+    ("processar.autor_sem_cadastro", "autor de emenda sem cadastro no Congresso (aparece sem cargo)",
      "select count(*) from core.parlamentar where cargo is null"),
 ]
+
+# Conversões do core.sql que viraram try_cast: (tabela de staging, coluna, tipo). O que não converte vira
+# nulo no core e é contado aqui, por coluna, em vez de parar o banco inteiro.
+CONVERSOES: list[tuple[str, str, str]] = [
+    ("tg_plano_acao_especial", "id_plano_acao", "bigint"),
+    ("tg_plano_acao_especial", "ano_plano_acao", "integer"),
+    ("tg_empenho_especial", "id_plano_acao", "bigint"),
+    ("tg_relatorio_gestao_novo_especial", "id_plano_acao", "bigint"),
+    ("tg_relatorio_gestao_novo_especial", "valor_executado_relatorio_gestao_novo", "double"),
+    ("tg_plano_trabalho_especial", "id_plano_acao", "bigint"),
+    ("tg_executor_especial", "id_plano_acao", "bigint"),
+    ("pn_compras", "ano", "integer"),
+    ("pn_compras", "sequencial", "integer"),
+    ("pn_compras", "valor_homologado", "double"),
+    ("pn_compras", "encerramento_propostas", "timestamp"),
+    ("pn_compras", "publicado_em", "timestamp"),
+    ("pn_contratos", "ano", "integer"),
+    ("pn_contratos", "sequencial", "integer"),
+    ("pn_contratos", "publicado_em", "timestamp"),
+    ("pn_termos", "publicado_em", "timestamp"),
+    ("pn_termos", "prazo_aditado_dias", "integer"),
+    ("pn_termos", "valor_acrescido", "double"),
+    ("pn_termos", "valor_global", "double"),
+    ("tce_operacao", "orgao_codigo", "integer"),
+    ("sc_rgf", "exercicio", "integer"),
+    ("sc_rgf", "periodo", "integer"),
+    ("sc_rreo", "exercicio", "integer"),
+    ("sc_rreo", "periodo", "integer"),
+    ("cm_proposicoes", "id", "bigint"),
+    ("cm_proposicoes", "ano", "integer"),
+    ("cm_proposicoes", "numero", "integer"),
+    ("cm_proposicoes", "atualizado_em", "timestamp"),
+    ("cm_autores", "id_autor", "bigint"),
+    ("cm_autores", "id_proposicao", "bigint"),
+    ("cm_parlamentares", "ID", "bigint"),
+    ("cm_bairros", "ID", "bigint"),
+    ("cm_tramitacoes", "id", "bigint"),
+    ("cm_proposicao_bairro", "id_proposicao", "bigint"),
+    ("cm_proposicao_bairro", "id_bairro", "bigint"),
+    ("cg_deputados", "legislatura", "integer"),
+    ("cg_deputadas", "legislatura", "integer"),
+    ("cg_senadores", "legislatura", "integer"),
+]
+LIMITE_VALORES = 1000
+
+
+def _fonte_da_tabela(tabela: str) -> str | None:
+    if tabela == "tce_operacao":
+        return "tce"
+    return next((f for f, pre in PREFIXO.items() if tabela.startswith(pre + "_")), None)
+
+
+def contar_nao_convertidos(con) -> None:
+    """Por coluna de CONVERSOES, conta os valores não nulos que o try_cast do core deixou nulos e registra um
+    aviso com o CSV deles. Falha aqui vira print: o diagnóstico não derruba o processar."""
+    for tabela, coluna, tipo in CONVERSOES:
+        try:
+            col = f'"{coluna}"'
+            onde = (f"{col} is not null and trim(cast({col} as varchar)) <> '' "
+                    f"and try_cast({col} as {tipo}) is null")
+            total = con.execute(f"select count(*) from staging.{tabela} where {onde}").fetchone()[0]
+            if not total:
+                continue
+            valores = con.execute(
+                f"select cast({col} as varchar) as valor, count(*) as linhas from staging.{tabela} "
+                f"where {onde} group by 1 order by 2 desc, 1 limit {LIMITE_VALORES}").fetchall()
+            ex = diagnostico.atual()
+            arquivo = None
+            if ex is not None:
+                arquivo = ex.dump_csv(
+                    f"valores-que-nao-converteram-{tabela}-{coluna.lower()}",
+                    [{"valor": v, "linhas": n} for v, n in valores],
+                    descricao=f"Valores de {tabela}.{coluna} que não viraram {tipo} (até {LIMITE_VALORES})")
+            _diag("aviso", "processar.valor_nao_converteu",
+                  f"{total} valores de {tabela}.{coluna} não viraram {tipo}; ficaram nulos no banco",
+                  fonte=_fonte_da_tabela(tabela), passo="core", quantidade=total, arquivo=arquivo)
+        except Exception as erro:  # noqa: BLE001
+            print(f"  aviso: não contei os valores de {tabela}.{coluna} que não converteram ({erro})")
 
 
 def testar(con, banco_anterior: Path) -> list[str]:
@@ -373,18 +463,20 @@ def _ler_proveniencia(caminho: Path) -> dict[str, str | None]:
     return coletas
 
 
-def atualizar(forcar: bool = False, proveniencia: Path | None = None) -> None:
+def atualizar(forcar: bool = False, proveniencia: Path | None = None, exigir_fontes: bool = False) -> None:
     """Monta o banco com a última coleta boa de cada fonte. Com `proveniencia` (o proveniencia.json de uma
     publicação), refaz aquela publicação: usa de cada fonte a coleta listada nela, depois de conferir o
-    sha256 de cada arquivo bruto (D43)."""
-    if proveniencia is None:
-        _montar(forcar)
-        return
-    with coletas_fixadas(_ler_proveniencia(proveniencia)):
-        _montar(forcar)
+    sha256 de cada arquivo bruto (D43). Com `exigir_fontes`, fonte sem nenhuma coleta é erro (sai com 1,
+    depois de trocar o banco). Tudo roda numa execução de diagnóstico da etapa `processar`."""
+    with diagnostico.execucao("processar"):
+        if proveniencia is None:
+            _montar(forcar, exigir_fontes)
+            return
+        with coletas_fixadas(_ler_proveniencia(proveniencia)):
+            _montar(forcar, exigir_fontes)
 
 
-def _montar(forcar: bool) -> None:
+def _montar(forcar: bool, exigir_fontes: bool = False) -> None:
     DB.parent.mkdir(parents=True, exist_ok=True)
     if DB_TMP.exists():
         DB_TMP.unlink()
@@ -393,7 +485,14 @@ def _montar(forcar: bool) -> None:
         origem = carregar_staging(con)
         con.execute("create schema if not exists core")
         sql_core = (Path(__file__).parent / "core.sql").read_text(encoding="utf-8")
-        con.execute(sql_core)
+        try:
+            con.execute(sql_core)
+        except duckdb.Error as erro:
+            _diag("erro", "processar.core_falhou",
+                  f"O core.sql parou; o banco anterior continua valendo ({type(erro).__name__}: {erro})",
+                  passo="core")
+            raise
+        contar_nao_convertidos(con)
         _status_fontes(con, origem)
         # D43: a data de referência é a da coleta mais recente usada, não a de hoje. Processar de novo
         # sobre as mesmas coletas, em outro dia, dá o mesmo resultado. As regras usam hoje() no lugar de
@@ -402,14 +501,16 @@ def _montar(forcar: bool) -> None:
                        select coalesce(cast(max(cast(coletado_em as timestamp)) as date), current_date) as data
                        from core.fonte""")
         con.execute("create or replace macro hoje() as (select data from core.referencia)")
-        for nome, sql in AVISOS:
+        for codigo, nome, sql in AVISOS:
             if n := con.execute(sql).fetchone()[0]:
                 print(f"  aviso: {nome}: {n}")
+                _diag("aviso", codigo, f"{nome}: {n}", passo="avisos", quantidade=n)
         falhas = testar(con, DB)
         if falhas and not forcar:
             print("Testes falharam; o banco anterior continua valendo:")
             for f in falhas:
                 print("  -", f)
+                _diag("erro", "processar.teste_falhou", f"{f}; o banco anterior continua valendo", passo="testes")
             con.close()
             DB_TMP.unlink()
             raise SystemExit(1)
@@ -422,3 +523,10 @@ def _montar(forcar: bool) -> None:
             pass
     os.replace(DB_TMP, DB)
     print(f"Banco atualizado: {DB}")
+    faltam = sorted(f for f, coleta in origem.items() if not coleta)
+    if exigir_fontes and faltam:
+        for f in faltam:
+            _diag("erro", "processar.fonte_sem_coleta",
+                  f"A fonte {f} não tem nenhuma coleta; rode a coleta à mão só dessa fonte", fonte=f)
+        print(f"Publicação parada: sem nenhuma coleta de {', '.join(faltam)}")
+        raise SystemExit(1)

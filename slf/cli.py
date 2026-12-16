@@ -59,6 +59,8 @@ def main(argv=None):
     a.add_argument("--forcar", action="store_true", help="troca o banco mesmo com teste falhando")
     a.add_argument("--proveniencia", metavar="CAMINHO",
                    help="refaz uma publicação: usa as coletas do proveniencia.json dela, conferindo o sha256 (D43)")
+    a.add_argument("--exigir-fontes", action="store_true",
+                   help="sai com erro se alguma fonte estiver sem nenhuma coleta (depois de trocar o banco)")
     sub.add_parser("diario", help="coletar tudo e atualizar (o que o agendamento roda)")
     s = sub.add_parser("servir", help="sobe a API e a tela pro celular")
     s.add_argument("--host", default="0.0.0.0")
@@ -106,7 +108,8 @@ def main(argv=None):
         from pathlib import Path
 
         from .processar import atualizar
-        atualizar(forcar=args.forcar, proveniencia=Path(args.proveniencia) if args.proveniencia else None)
+        atualizar(forcar=args.forcar, proveniencia=Path(args.proveniencia) if args.proveniencia else None,
+                  exigir_fontes=args.exigir_fontes)
     if args.cmd == "diario":
         falhas = coletar(COLETORES)
         from .processar import atualizar

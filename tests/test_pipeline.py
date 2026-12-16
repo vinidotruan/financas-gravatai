@@ -202,6 +202,74 @@ def test_teste_duro_barra_a_troca_do_banco(banco):
     assert not DB_TMP.exists()
 
 
+def _execucao_processar():
+    """A pasta e os eventos da execução `-processar` mais recente em config.DIAG."""
+    from slf import config
+
+    pasta = sorted(d for d in config.DIAG.iterdir() if "-processar" in d.name)[-1]
+    meta = json.loads((pasta / "execucao.json").read_text())
+    arq = pasta / "eventos.jsonl"
+    eventos = [json.loads(x) for x in arq.read_text().splitlines()] if arq.exists() else []
+    return pasta, meta, eventos
+
+
+def test_valor_estranho_vira_aviso_e_o_banco_sai(banco):
+    def estragar(planos):
+        planos[0]["ano_plano_acao"] = "2O25"  # letra O no lugar do zero
+        return planos
+
+    _nova_coleta("transferegov", {"plano_acao_especial": estragar})
+    processar.atualizar()  # não levanta
+    assert banco.exists()
+    assert _um(DB, "select count(*) from core.plano_acao where ano is null") == (1,)
+    pasta, meta, eventos = _execucao_processar()
+    avisos = [e for e in eventos if e["codigo"] == "processar.valor_nao_converteu"]
+    assert len(avisos) == 1
+    assert avisos[0]["tipo"] == "aviso" and avisos[0]["passo"] == "core"
+    assert avisos[0]["fonte"] == "transferegov" and avisos[0]["quantidade"] == 1
+    assert "2O25" in (pasta / avisos[0]["arquivo"]).read_text()
+    assert meta["situacao"] == "com_problemas"
+
+
+def test_bairro_com_parentese_nao_quebra_o_core(banco):
+    def bairros(linhas):
+        return linhas + [{"ID": 99, "nome": "Vila (Centro"}]
+
+    def proposicoes(linhas):
+        nova = {**linhas[0], "ID": 9099, "ementa": "Solicita poda de árvore no bairro Vila (Centro."}
+        return linhas + [nova]
+
+    _nova_coleta("camara", {"bairros": bairros, "proposicoes": proposicoes})
+    processar.atualizar()  # não levanta
+    assert _um(DB, "select id_bairro, fonte from core.pedido_bairro where id_pedido = 9099") == (99, "ementa")
+
+
+def test_teste_duro_que_falha_fecha_processar_como_falhou(banco, monkeypatch):
+    antes = banco.stat().st_mtime_ns
+    monkeypatch.setattr(processar, "TESTES_DUROS", [*processar.TESTES_DUROS, ("teste de mentira", "select 3")])
+    with pytest.raises(SystemExit):
+        processar.atualizar()
+    assert banco.stat().st_mtime_ns == antes
+    _, meta, eventos = _execucao_processar()
+    assert meta["situacao"] == "falhou"
+    falhas = [e for e in eventos if e["codigo"] == "processar.teste_falhou"]
+    assert len(falhas) == 1 and falhas[0]["tipo"] == "erro" and falhas[0]["passo"] == "testes"
+    assert "teste de mentira" in falhas[0]["mensagem"]
+
+
+def test_exigir_fontes_registra_fonte_sem_coleta(banco):
+    shutil.rmtree(RAW / "tce")
+    processar.atualizar()  # sem a exigência, segue
+    assert _um(DB, "select coleta from core.fonte where fonte = 'tce'") == (None,)
+    with pytest.raises(SystemExit) as saiu:
+        processar.atualizar(exigir_fontes=True)
+    assert saiu.value.code == 1
+    _, meta, eventos = _execucao_processar()
+    sem = [e for e in eventos if e["codigo"] == "processar.fonte_sem_coleta"]
+    assert [e["fonte"] for e in sem] == ["tce"] and sem[0]["tipo"] == "erro"
+    assert meta["situacao"] == "falhou"
+
+
 def test_historico_e_revisao(banco):
     r08_c3 = _id("R08", "89814693000160-2-000003/2024")
     r03_1003 = _id("R03", "202556780002/1003")
