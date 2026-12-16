@@ -71,7 +71,7 @@ def _cada_um(chaves: list, buscar, pausa_antes_de_repetir: float = 30) -> tuple[
     return linhas, restantes
 
 
-def _avisar_falhas(codigo: str, o_que: str, falhas: list, arquivo_csv: str) -> None:
+def _avisar_falhas(codigo: str, o_que: str, efeito: str, falhas: list, arquivo_csv: str) -> None:
     """Registra no diagnóstico o que falhou mesmo na segunda tentativa. Só avisa se houve falha, e o
     diagnóstico nunca derruba a coleta: se der erro, vira print."""
     if not falhas:
@@ -84,7 +84,7 @@ def _avisar_falhas(codigo: str, o_que: str, falhas: list, arquivo_csv: str) -> N
                                   descricao=f"{o_que} que o PNCP não devolveu, com o motivo")
         diagnostico.registrar(
             "aviso", codigo,
-            f"{len(falhas)} {o_que} não vieram do PNCP nem na segunda tentativa; ficam de fora até a próxima coleta",
+            f"{len(falhas)} {o_que} do PNCP não vieram nem na segunda tentativa; {efeito}",
             fonte="pncp", quantidade=len(falhas), arquivo=arquivo)
     except Exception as erro:  # noqa: BLE001
         print(f"  aviso: não registrei {codigo} no diagnóstico ({erro})")
@@ -129,8 +129,11 @@ def coletar() -> Coleta:
         # o que falhou mesmo na segunda tentativa fica registrado na coleta, com o motivo
         col.salvar("falhas", [{"etapa": "compra", **f} for f in falhas_compras]
                    + [{"etapa": "termos", **f} for f in falhas_termos])
-        _avisar_falhas("pncp.compra_falhou", "compras", falhas_compras, "pncp-compras-falharam")
-        _avisar_falhas("pncp.termos_falhou", "termos aditivos", falhas_termos, "pncp-termos-falharam")
+        _avisar_falhas("pncp.compra_falhou", "compras", "os contratos delas ficam fora da conta de licitação",
+                       falhas_compras, "pncp-compras-falharam")
+        _avisar_falhas("pncp.termos_falhou", "consultas de termos aditivos",
+                       "os aditivos desses contratos ficam de fora até a próxima coleta",
+                       falhas_termos, "pncp-termos-falharam")
         col.concluir()
     finally:
         cli.fechar()
