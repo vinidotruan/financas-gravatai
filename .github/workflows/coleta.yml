@@ -4,6 +4,9 @@
 #
 # Dados entre execuções: ficam no cache do Actions (data/), não numa release. O raw do PNCP traz CPF
 # inteiro de fornecedor pessoa física; só os workflows deste repositório leem o cache. Ver D31.
+#
+# Diagnóstico (D45): cada execução deixa eventos e log em diagnostico/ (fora de data/, para não entrar no
+# cache dados-), num cache diagnostico- que acumula entre os três workflows. O publicar põe na página.
 name: coleta
 
 on:
@@ -30,6 +33,7 @@ jobs:
     timeout-minutes: 180
     env:
       PYTHONUNBUFFERED: "1"
+      SLF_DIAGNOSTICO: diagnostico
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7
@@ -42,6 +46,13 @@ jobs:
           path: data
           key: dados-${{ github.run_id }}
           restore-keys: dados-
+
+      - name: Diagnóstico das execuções anteriores
+        uses: actions/cache/restore@v5
+        with:
+          path: diagnostico
+          key: diagnostico-${{ github.run_id }}
+          restore-keys: diagnostico-
 
       - run: uv sync --locked
 
@@ -62,3 +73,18 @@ jobs:
         with:
           path: data
           key: dados-${{ github.run_id }}
+
+      # O diagnóstico sai também quando a etapa falha, e nunca deixa o job vermelho por conta própria (D45).
+      - name: Fechar o diagnóstico
+        if: always()
+        run: |
+          mkdir -p diagnostico
+          uv run slf diagnostico fechar-abertas --motivo "o job terminou com ${{ job.status }}" || true
+          uv run slf diagnostico podar || true
+
+      - name: Guardar o diagnóstico
+        if: always()
+        uses: actions/cache/save@v5
+        with:
+          path: diagnostico
+          key: diagnostico-${{ github.run_id }}

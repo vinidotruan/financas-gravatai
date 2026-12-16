@@ -2,9 +2,15 @@
 # público, confere os dados sensíveis (D40) e guarda o pacote de dados públicos no cache (D42). Guarda
 # também o banco, de onde vem o histórico dos sinais na próxima vez.
 #
-# Roda depois da coleta diária e depois do CI verde num push para main. No push, só reprocessa se mudou o
-# código que trata os dados (slf/, config/, pyproject.toml, uv.lock) desde o commit do pacote anterior;
-# mudança só de tela reaproveita o pacote, e o publicar vai ao ar sem reprocessar nada.
+# Roda depois da coleta diária, em qualquer conclusão (D45: coleta que estourou o tempo ou foi cancelada
+# não segura o dia; vale a última coleta boa de cada fonte), e depois do CI verde num push para main. No
+# push, só reprocessa se mudou o código que trata os dados (slf/, config/, pyproject.toml, uv.lock) desde
+# o commit do pacote anterior; mudança só de tela reaproveita o pacote, e o publicar vai ao ar sem
+# reprocessar nada.
+#
+# Diagnóstico (D45): eventos e log de cada execução ficam em diagnostico/, num cache diagnostico- que
+# acumula entre os três workflows. Se este workflow falha, o publicar roda assim mesmo, com o último
+# pacote bom, para a página de diagnóstico mostrar a falha.
 name: processar
 
 on:
@@ -23,19 +29,21 @@ concurrency:
 
 jobs:
   processar:
-    # Coleta concluída, ou CI verde num push deste repositório para main. Um pull request de fork com um
-    # branch chamado main também dispara o workflow_run, por isso o filtro de evento e de repositório.
+    # Coleta terminada (com qualquer conclusão), ou CI verde num push deste repositório para main. Um pull
+    # request de fork com um branch chamado main também dispara o workflow_run, por isso o filtro de evento
+    # e de repositório.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_repository.full_name == github.repository &&
-       (github.event.workflow_run.name == 'coleta' || github.event.workflow_run.event == 'push'))
+      (github.event.workflow_run.head_repository.full_name == github.repository &&
+       (github.event.workflow_run.name == 'coleta' ||
+        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: write   # só para a Release do pacote de dados abertos (desligada sem PUBLICAR_RELEASE)
     env:
       SLF_REVISAO: config/revisao-publica.json
+      SLF_DIAGNOSTICO: diagnostico
       PYTHONUNBUFFERED: "1"
     steps:
       # CI: o commit que passou no CI. Coleta e pedido à mão: o main de agora.
@@ -79,6 +87,17 @@ jobs:
         with:
           enable-cache: true
 
+      - if: steps.decidir.outputs.reprocessar == 'true'
+        run: uv sync --locked
+
+      - name: Diagnóstico das execuções anteriores
+        if: steps.decidir.outputs.reprocessar == 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: diagnostico
+          key: diagnostico-${{ github.run_id }}
+          restore-keys: diagnostico-
+
       - name: Dados da última coleta
         id: dados
         if: steps.decidir.outputs.reprocessar == 'true'
@@ -102,22 +121,25 @@ jobs:
         if: steps.decidir.outputs.reprocessar == 'true' && steps.dados.outputs.cache-matched-key == ''
         run: |
           echo "Cache de dados vazio: rode a coleta primeiro." >> "$GITHUB_STEP_SUMMARY"
+          uv run slf diagnostico registrar --etapa processar --tipo erro --codigo processar.sem_dados_no_cache \
+            --mensagem "o cache de dados está vazio; rode a coleta primeiro" || true
           exit 1
 
+      # Fonte sem nenhuma coleta no cache tira uma parte do site (as fotos e os cargos, em 19/11): o
+      # --exigir-fontes registra no diagnóstico e para aqui, e os dados do site ficam como estavam. Resolve
+      # com a coleta à mão só dessa fonte (coleta.yml, entrada "fontes").
       - name: Montar o banco
+        id: montar
         if: steps.decidir.outputs.reprocessar == 'true'
-        run: uv sync --locked && uv run slf atualizar
+        run: uv run slf atualizar --exigir-fontes
 
-      # Fonte sem nenhuma coleta no cache tira uma parte do site (as fotos e os cargos, em 19/11): para e o
-      # site fica como estava. Resolve com a coleta à mão só dessa fonte (coleta.yml, entrada "fontes").
-      - name: Toda fonte tem coleta
-        if: steps.decidir.outputs.reprocessar == 'true'
+      - name: Fonte sem coleta, no resumo do run
+        if: failure() && steps.montar.conclusion == 'failure'
         run: |
-          faltam=$(uv run python -c "import duckdb; c = duckdb.connect('data/slf.duckdb', read_only=True); print(' '.join(r[0] for r in c.execute('select fonte from core.fonte where coleta is null order by 1').fetchall()))")
+          faltam=$(uv run python -c "import duckdb; c = duckdb.connect('data/slf.duckdb', read_only=True); print(' '.join(r[0] for r in c.execute('select fonte from core.fonte where coleta is null order by 1').fetchall()))" 2>/dev/null || true)
           if [ -n "$faltam" ]; then
             echo "### Publicação parada: sem nenhuma coleta de $faltam no cache. Rode a coleta à mão com fontes: $faltam" >> "$GITHUB_STEP_SUMMARY"
             echo "sem coleta: $faltam"
-            exit 1
           fi
 
       # antes da exportação e da conferência: o histórico vale mesmo se a publicação parar
@@ -135,8 +157,9 @@ jobs:
           uv run slf exportar --modo publico --saida pacote
           git rev-parse HEAD > pacote/commit.txt
 
-      # D40: nada que pareça dado sensível vai ao ar. Achou, o processar falha, o publicar não roda e o
-      # site fica como estava; o relatório mostra só a forma do trecho (o log é público).
+      # D40: nada que pareça dado sensível vai ao ar. Achou, o processar falha e o pacote novo não é
+      # guardado: o publicar roda com o último pacote bom e os dados do site ficam como estavam; o relatório
+      # mostra só a forma do trecho (o log é público).
       # Falso positivo: config/sensivel-liberados.yaml
       - name: Conferir dados sensíveis
         if: steps.decidir.outputs.reprocessar == 'true'
@@ -187,3 +210,18 @@ jobs:
               --title "Dados de $ref" --notes-file pacote-aberto/LEIAME.md --target "$(git rev-parse HEAD)"
           fi
           echo "Release $tag com o pacote de dados abertos." >> "$GITHUB_STEP_SUMMARY"
+
+      # O diagnóstico sai também quando a etapa falha, e nunca deixa o job vermelho por conta própria (D45).
+      - name: Fechar o diagnóstico
+        if: always() && steps.decidir.outputs.reprocessar == 'true'
+        run: |
+          mkdir -p diagnostico
+          uv run slf diagnostico fechar-abertas --motivo "o job terminou com ${{ job.status }}" || true
+          uv run slf diagnostico podar || true
+
+      - name: Guardar o diagnóstico
+        if: always() && steps.decidir.outputs.reprocessar == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: diagnostico
+          key: diagnostico-${{ github.run_id }}

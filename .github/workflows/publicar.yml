@@ -3,6 +3,11 @@
 #
 # Só publica com a variável de repositório PUBLICAR_PAGES = true (Settings > Variables). O pacote já saiu
 # em modo público e passou pela conferência de dados sensíveis no processar (D40).
+#
+# Diagnóstico (D45): roda também quando o processar falhou, para a página de diagnóstico mostrar a falha.
+# Nesse caso os dados são os do último pacote bom (cache pacote-, só guardado depois da conferência) e o
+# front é o do último site publicado (cache site-), não o do commit que falhou: dados e telas ficam como
+# estavam, só o diagnóstico é novo. O `slf` que publica o diagnóstico vem sempre do commit do run.
 name: publicar
 
 on:
@@ -21,11 +26,19 @@ concurrency:
 
 jobs:
   montar:
+    # Processar que deu certo ou que falhou. Cancelado ou pulado (CI vermelho, pull request de fork) não publica.
     if: >-
       vars.PUBLICAR_PAGES == 'true' &&
-      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+      (github.event_name == 'workflow_dispatch' ||
+       github.event.workflow_run.conclusion == 'success' ||
+       github.event.workflow_run.conclusion == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      SLF_DIAGNOSTICO: diagnostico
+      PYTHONUNBUFFERED: "1"
+    outputs:
+      commit: ${{ steps.front.outputs.atual }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -35,6 +48,17 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: front/package-lock.json
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+
+      - name: Diagnóstico das execuções anteriores
+        uses: actions/cache/restore@v5
+        with:
+          path: diagnostico
+          key: diagnostico-${{ github.run_id }}
+          restore-keys: diagnostico-
 
       - name: Último pacote de dados públicos
         id: pacote
@@ -50,23 +74,91 @@ jobs:
           echo "Sem pacote de dados: rode o processar primeiro." >> "$GITHUB_STEP_SUMMARY"
           exit 1
 
+      - name: Commit do último site publicado
+        if: github.event.workflow_run.conclusion == 'failure'
+        uses: actions/cache/restore@v5
+        with:
+          path: site-commit
+          key: site-${{ github.run_id }}
+          restore-keys: site-
+
+      # Processar que falhou: o front vem do último site publicado. Sem esse registro (primeira vez), vai o
+      # do commit do run. `raiz` é a pasta de onde saem front/ e site/.
+      - name: De qual commit vem o front
+        id: front
+        env:
+          PROCESSAR: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          echo "atual=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          raiz=.
+          if [ "$PROCESSAR" = "failure" ]; then
+            antigo=$(cat site-commit/commit.txt 2>/dev/null || true)
+            if printf '%s' "$antigo" | grep -Eq '^[0-9a-f]{40}$'; then
+              raiz=antigo
+              echo "antigo=$antigo" >> "$GITHUB_OUTPUT"
+              echo "**O processar falhou:** dados e telas ficam como estavam (front do commit ${antigo:0:7}); só o diagnóstico é novo." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "**O processar falhou** e não há registro do último site publicado: o front vai do commit deste run, com o último pacote bom." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "raiz=$raiz" >> "$GITHUB_OUTPUT"
+
+      - name: Código do último site publicado
+        if: steps.front.outputs.antigo != ''
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.front.outputs.antigo }}
+          path: antigo
+
       - name: Front estático
-        working-directory: front
+        working-directory: ${{ steps.front.outputs.raiz }}/front
         run: npm ci && npm run build:estatico
 
       # o design system (Storybook) vai junto, em /storybook/; depois do front, que esvazia site/
       - name: Design system
-        working-directory: front
+        working-directory: ${{ steps.front.outputs.raiz }}/front
         run: npm run build-storybook -- -o ../site/storybook
 
       - name: Dados
+        env:
+          RAIZ: ${{ steps.front.outputs.raiz }}
         run: |
-          cp -R pacote site/data
-          echo "Site do commit $(git rev-parse --short HEAD) com o pacote de dados do commit $(cut -c1-7 pacote/commit.txt)." >> "$GITHUB_STEP_SUMMARY"
+          cp -R pacote "$RAIZ/site/data"
+          echo "Site do commit $(git -C "$RAIZ" rev-parse --short HEAD) com o pacote de dados do commit $(cut -c1-7 pacote/commit.txt)." >> "$GITHUB_STEP_SUMMARY"
+
+      # Só sai o que passa na conferência de dados sensíveis, arquivo por arquivo. O diagnóstico nunca
+      # trava o site: se este passo falhar, o site vai ao ar sem a página atualizada.
+      - name: Diagnóstico das execuções
+        continue-on-error: true
+        env:
+          RAIZ: ${{ steps.front.outputs.raiz }}
+        run: uv run slf diagnostico publicar --saida "$RAIZ/site/data/diagnostico"
 
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: site
+          path: ${{ steps.front.outputs.raiz }}/site
+
+      # Limitação aceita: esta falha só aparece na página na próxima publicação que der certo.
+      - name: Registrar a falha no diagnóstico
+        if: failure()
+        run: |
+          uv run slf diagnostico registrar --etapa publicar --tipo erro --codigo publicar.falhou \
+            --mensagem "o site não foi atualizado; veja o log do run" || true
+
+      # O diagnóstico sai também quando a etapa falha, e nunca deixa o job vermelho por conta própria (D45).
+      - name: Fechar o diagnóstico
+        if: always()
+        run: |
+          mkdir -p diagnostico
+          uv run slf diagnostico fechar-abertas --motivo "o job terminou com ${{ job.status }}" || true
+          uv run slf diagnostico podar || true
+
+      - name: Guardar o diagnóstico
+        if: always()
+        uses: actions/cache/save@v5
+        with:
+          path: diagnostico
+          key: diagnostico-${{ github.run_id }}
 
   publicar:
     needs: montar
@@ -80,3 +172,18 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v5
+
+      # O commit do front que acabou de ir ao ar, para o publicar que roda depois de um processar que falha.
+      # Só quando o processar estava em ordem (ou o pedido foi à mão): aí o front é o do commit do run.
+      - name: Anotar o commit deste site
+        if: github.event.workflow_run.conclusion != 'failure' && needs.montar.outputs.commit != ''
+        env:
+          COMMIT: ${{ needs.montar.outputs.commit }}
+        run: mkdir -p site-commit && echo "$COMMIT" > site-commit/commit.txt
+
+      - name: Guardar o commit deste site
+        if: github.event.workflow_run.conclusion != 'failure' && needs.montar.outputs.commit != ''
+        uses: actions/cache/save@v5
+        with:
+          path: site-commit
+          key: site-${{ github.run_id }}
