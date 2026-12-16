@@ -34,6 +34,10 @@ jobs:
        github.event.workflow_run.conclusion == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # O GitHub só deixa gravar cache, por padrão, nos gatilhos confiáveis (push, schedule, à mão); num
+    # workflow_run a gravação é negada com um aviso e o job segue verde (visto em 16/12/2026). Este job só
+    # roda depois de um processar deste repositório (o filtro acima e o do processar barram fork).
+    cache-mode: write
     env:
       SLF_DIAGNOSTICO: diagnostico
       PYTHONUNBUFFERED: "1"
@@ -163,6 +167,7 @@ jobs:
   publicar:
     needs: montar
     runs-on: ubuntu-latest
+    cache-mode: write  # mesmo motivo do job montar: sem isto o cache site- nunca é guardado
     permissions:
       pages: write
       id-token: write

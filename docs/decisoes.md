@@ -656,6 +656,15 @@ próxima publicação que der certo, e a falha do passo que põe o site no Pages
 primeiro `processar` depois desta entrega falhar, o site no ar ainda não tem a página; um `publicar` e
 uma coleta rodando ao mesmo tempo podem perder os eventos um do outro no cache.
 
+**Ajuste de 16/12/2026.** Na primeira publicação com esta entrega, o GitHub negou as duas gravações de
+cache do `publicar` (`diagnostico-` e `site-`) com o aviso "cache write denied: token has no writable
+scopes", e o job ficou verde. Desde 26/06/2026 o Actions só grava cache, por padrão, nos gatilhos
+`push`, `schedule` e `workflow_dispatch` (entre outros); num `workflow_run` o padrão é só leitura. Os
+dois jobs do `publicar` passaram a declarar `cache-mode: write`. O risco que a regra do GitHub cobre
+(cache gravado a partir de código de fora) não se aplica: o job só roda depois de um `processar` deste
+repositório. O `processar`, que também é `workflow_run`, gravou os caches dele nesse mesmo dia sem a
+chave; fica como está até a prova do `publicar`, e depois recebe a mesma linha por garantia.
+
 **Onde está.** `slf/diagnostico.py` e `slf diagnostico ...` em `slf/cli.py`; os eventos saem de
 `slf/cli.py` (coleta), `slf/coletores/pncp.py`, `slf/coletores/camara.py`, `slf/processar.py` e
 `slf/sinais.py`; a pasta única em `slf/raw.py`; a R07 em `slf/regras/R07-contratacao-direta.yaml`; a
