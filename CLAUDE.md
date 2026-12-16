@@ -28,6 +28,7 @@ uv run slf coletar [fonte]   # transferegov | siconfi | pncp | camara | congress
 uv run slf atualizar         # raw -> staging -> core -> testes -> sinais (sem coletar)
 uv run slf atualizar --forcar  # troca o banco mesmo com teste de dados falhando
 uv run slf atualizar --proveniencia CAMINHO  # refaz uma publicação: as coletas do proveniencia.json dela, com sha256 conferido (D43)
+uv run slf atualizar --exigir-fontes  # fonte sem nenhuma coleta vira erro e sai com 1, depois de trocar o banco (o processar.yml usa, D45)
 uv run slf diario            # coletar tudo + atualizar (o que o agendamento roda)
 uv run slf status            # última coleta boa por fonte e contagem de sinais
 uv run slf servir            # API + front (site/) em http://localhost:8765 (mostra o IP pro celular)
@@ -38,6 +39,10 @@ uv run slf revisao-publica   # config/revisao-publica.json: id e status dos conf
 uv run slf pacote [--saida pacote-aberto]   # dados abertos em Parquet, modo público (D43)
 uv run slf conferir [--pasta site/data]   # procura dado sensível no export (D40); falsos positivos em config/sensivel-liberados.yaml
 uv run slf podar --manter 2  # apaga coletas antigas de data/raw (o Actions usa para o cache não crescer)
+uv run slf diagnostico publicar --saida site/data/diagnostico   # índice e arquivos das execuções que passam na conferência (D45)
+uv run slf diagnostico registrar --etapa processar --tipo erro --codigo CODIGO --mensagem TEXTO   # um evento avulso (os workflows usam)
+uv run slf diagnostico fechar-abertas --motivo TEXTO   # fecha execução que ficou aberta (job cancelado)
+uv run slf diagnostico podar   # apaga as execuções de mais de 30 dias
 uv run pytest                # testes sem rede (fixtures por fonte em tests/fixtures/)
 uv run ruff check slf tests
 
@@ -49,7 +54,8 @@ npm run build:estatico       # site/ lendo os JSON de site/data/ (slf exportar, 
 npx tsc --noEmit             # checagem de tipos
 ```
 
-`SLF_HOME` muda a raiz do projeto (útil em testes).
+`SLF_HOME` muda a raiz do projeto (útil em testes). `SLF_DIAGNOSTICO` muda a pasta do diagnóstico (padrão
+`data/diagnostico`; no Actions é `diagnostico`, fora de `data/`, para não entrar no cache `dados-`).
 
 ## Arquitetura
 
@@ -67,6 +73,8 @@ fontes -> coletores -> data/raw (imutável) -> staging (DuckDB) -> core -> sinai
 | `slf/pacote.py` | Pacote de dados abertos: tabelas tratadas em Parquet, modo público, com proveniência (`slf pacote`, D43) |
 | `slf/coletores/*.py` (`tce`: TCE-RS, empenhos e pagamentos por órgão e ano, D44) | Um coletor por fonte. Grava via `raw.Coleta` e só marca `_OK` no fim |
 | `slf/raw.py` | `data/raw/{fonte}/{AAAA-MM-DDTHHMMSS}/*.json` + `manifest.jsonl` (url, params, sha256, linhas) |
+| `slf/diagnostico.py` | Diagnóstico das execuções (D45): cada etapa (`coleta`, `processar`, `conferir`, `publicar`) grava uma pasta `{AAAA-MM-DDTHHMMSS}-{etapa}` com `execucao.json`, `eventos.jsonl` (erro ou aviso), o log e os dumps. Nunca trava a etapa nem o site; tudo passa por `sem_documento` e, antes de publicar, pela conferência |
+| `front/src/telas/diagnostico.tsx` | Página `#/diagnostico` (D45), para desenvolvedores: execuções dos últimos 30 dias com eventos e arquivos para baixar. Fora da barra de abas; o link fica no fim de Fontes |
 | `slf/http.py` | httpx com retry (tenacity) em 429/5xx/timeout e pausa entre chamadas |
 | `slf/processar.py` | Carrega a última coleta boa de cada fonte (ou a da proveniência, `--proveniencia`) em `staging`, roda `core.sql`, testes, sinais |
 | `slf/core.sql` | Entidades: `plano_acao`, `emenda`, `transferencia`, `relatorio_gestao`, `prazo_plano`, `meta`, `rastro_plano`, `compra`, `contrato`, `aditivo`, `fornecedor`, `pessoal`, `receita`, `limite_pessoal`, `resultado_anual`, `proposicao`, `vereador`, `bairro`, `pedido`, `pedido_autor`, `pedido_bairro`, `tema`, `fonte` |
@@ -76,7 +84,7 @@ fontes -> coletores -> data/raw (imutável) -> staging (DuckDB) -> core -> sinai
 | `slf/consultas.py` | O conteúdo de cada rota e onde o modo público se aplica. API e exportação usam o mesmo |
 | `slf/sensivel.py` | As regras de dados sensíveis (D40): máscara de CPF, "pessoa física" e o texto dos pedidos sem contato nem número de casa de morador |
 | `slf/exportar.py` | Exportação estática pelas mesmas consultas da API; apaga a saída antes |
-| `.github/workflows/` | `ci.yml` (lint, testes, build), e três etapas encadeadas (D42): `coleta.yml` (diária, só dados brutos no cache), `processar.yml` (banco, regras, exportação pública e conferência) e `publicar.yml` (front e pacote de dados no Pages, só com `PUBLICAR_PAGES=true`) |
+| `.github/workflows/` | `ci.yml` (lint, testes, build), e três etapas encadeadas (D42): `coleta.yml` (diária, só dados brutos no cache), `processar.yml` (banco, regras, exportação pública e conferência; roda depois da coleta em qualquer conclusão) e `publicar.yml` (front e pacote de dados no Pages, só com `PUBLICAR_PAGES=true`; roda também quando o processar falhou, com o último pacote bom e o front do último site publicado). O diagnóstico acumula no cache `diagnostico-` (D45) |
 | `slf/api.py` | FastAPI só leitura (conexão `read_only` a cada pedido), fina em cima de `consultas.py`; serve `site/` em "/" |
 | `front/` | Vite + Preact + TypeScript. `src/dados.ts` é a camada única (API ou JSON estático, por `VITE_DADOS`); rotas no hash |
 | `slf/web/index.html` | Tela provisória antiga; só aparece se `site/` não foi buildado |

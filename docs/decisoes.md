@@ -597,6 +597,72 @@ que o painel só traz o que dá para automatizar com dado aberto, sem pedir nada
 Acesso à Informação, nem download à mão): o cartão do salário saiu do Início. "Este mês": o TCE-RS chega com meses de atraso (em 19/11/2026, o
 ano de 2026 ia até 27/02).
 
+### D45 · Diagnóstico das execuções e coleta mais segura · 19/11/2026 · vale
+
+**Problema.** O que dava errado em cada etapa só aparecia no log do GitHub Actions ou no terminal e não
+ficava guardado: coletor que falhava, compra do PNCP que não vinha, regra de sinal que quebrava, teste que
+barrava o banco. A revisão de 19/11 apontou ainda cinco pontos em que a coleta falhava calada ou um
+problema numa fonte derrubava o resto. O Ruan pediu que desenvolvedores possam consultar o que deu errado
+e em qual etapa, baixando os logs, os dumps e os erros.
+
+**Decisão: o diagnóstico.** Cada execução de etapa (`coleta`, `processar`, `conferir`, `publicar`) grava
+uma pasta `{AAAA-MM-DDTHHMMSS}-{etapa}` em `data/diagnostico/` (ou em `SLF_DIAGNOSTICO`) com
+`execucao.json`, `eventos.jsonl` (um evento por linha: `erro` ou `aviso`, código estável, fonte, passo,
+quantidade, arquivo), o log da etapa e, quando ajuda, um CSV com as linhas do problema ou o corpo da
+resposta inesperada da fonte. A situação da execução é `ok`, `com_problemas` ou `falhou`. A página
+`#/diagnostico` (link no fim da tela Fontes, fora da barra de abas) lista as execuções dos últimos 30
+dias com os eventos e os arquivos para baixar. Três regras:
+
+- **Nunca trava nada.** Falha ao gravar diagnóstico vira um aviso no terminal; a coleta, o processar e
+  a publicação seguem.
+- **Privacidade (D40).** Tudo o que é gravado passa por `sensivel.sem_documento` (CPF nunca, nem
+  mascarado). Antes de ir ao ar, cada arquivo passa pela conferência de dados sensíveis; o que tiver
+  achado fica retido e vira o aviso `conferir.arquivo_retido`. O arquivo bruto do TCE-RS nunca entra.
+- **Limites.** Resposta original até 1 MB, qualquer arquivo até 5 MB (o corte vira aviso), até 50
+  eventos por execução no índice (a lista inteira fica no `eventos.jsonl`) e até 50 MB publicados,
+  ficando as execuções mais novas.
+
+**Decisão: as cinco mudanças da coleta.** Cada uma com um teste que falhava antes.
+
+1. **Falha no PNCP avisa.** Compra ou termo aditivo que não veio nem na segunda tentativa vira aviso com
+   o CSV das chaves; o processar avisa quando usa uma coleta com falhas. Contrato sem a compra de origem
+   fica com `contratacao_direta` nula e **fora da conta de licitação** da R07 (versão 2), em vez de
+   contar como "com licitação"; a evidência diz quantos ficaram de fora. O percentual sem licitação da
+   ficha do fornecedor segue a mesma conta.
+2. **404 no detalhe do pedido não trava a fila da Câmara.** O pedido sem página fica marcado
+   `sem_detalhe`, sai da frente da fila, volta a ser consultado em 30 dias e não conta como falha
+   seguida.
+3. **Um valor estranho não para o banco.** As conversões do `core.sql` viraram `try_cast`; o processar
+   conta, por coluna, o que não converteu e avisa com o CSV. Nome de bairro usado em expressão regular
+   passou a ser escapado.
+4. **Regra que falha não some.** Os casos de uma regra que quebrou ficam como estavam no banco anterior
+   (ativos continuam ativos). `sinais.erro` guarda desde quando; a `proveniencia.json` e o LEIAME do
+   pacote marcam a regra como mantida do banco anterior, porque refazer pela proveniência (D43) não
+   reproduz esses casos.
+5. **Duas coletas no mesmo segundo não dividem pasta.** A pasta de uma coleta nunca é reaproveitada: se
+   já existe, ganha sufixo `-2`, `-3`.
+
+**Nos workflows (a ordem da D42 não muda).** O diagnóstico acumula num cache `diagnostico-`, salvo com
+`if: always()`, para sair também quando a etapa falha. O `processar` roda depois da coleta em qualquer
+conclusão (coleta que estourou o tempo não segura o dia; vale a última coleta boa de cada fonte) e usa
+`slf atualizar --exigir-fontes`. O `publicar` roda também quando o `processar` falhou: os dados são os
+do último pacote bom, o front é o do último site publicado (cache `site-`) e só o diagnóstico é novo.
+
+**O que ficou de fora.** Guardar o diagnóstico numa Release (a página não conseguiria listar os
+arquivos, e uma Release por dia se misturaria às de dados abertos); isolar o `core.sql` por fonte (o
+ponto 3 resolve o caso apontado sem essa reforma); o teste "contrato com id repetido", que nunca falha;
+gráfico, alerta e busca na página. Limitações aceitas: uma falha do `publicar` só aparece na página na
+próxima publicação que der certo, e a falha do passo que põe o site no Pages não vira evento; se o
+primeiro `processar` depois desta entrega falhar, o site no ar ainda não tem a página; um `publicar` e
+uma coleta rodando ao mesmo tempo podem perder os eventos um do outro no cache.
+
+**Onde está.** `slf/diagnostico.py` e `slf diagnostico ...` em `slf/cli.py`; os eventos saem de
+`slf/cli.py` (coleta), `slf/coletores/pncp.py`, `slf/coletores/camara.py`, `slf/processar.py` e
+`slf/sinais.py`; a pasta única em `slf/raw.py`; a R07 em `slf/regras/R07-contratacao-direta.yaml`; a
+página em `front/src/telas/diagnostico.tsx`. Design e plano em
+`docs/superpowers/specs/2026-11-19-diagnostico-e-coleta-segura-design.md` e
+`docs/superpowers/plans/2026-11-19-diagnostico-e-coleta-segura.md`.
+
 ---
 
 ## Em aberto
