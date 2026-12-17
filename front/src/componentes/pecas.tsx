@@ -58,7 +58,9 @@ export function ChipSeveridade(props: { severidade: Severidade; area?: string })
 }
 
 const CLASSE_STATUS: Record<Status, string> = {
-  novo: '', 'em análise': 'atencao', descartado: '', confirmado: 'alto', encaminhado: 'ok',
+  // "confirmado" sem cor de alerta: no site público todo sinal é confirmado ou encaminhado, e o selo fica
+  // ao lado do nome da empresa (D46)
+  novo: '', 'em análise': 'atencao', descartado: '', confirmado: '', encaminhado: 'ok',
 }
 
 export function ChipStatus(props: { status: Status }) {
@@ -140,7 +142,9 @@ export function ListaSinais(props: { sinais: Sinal[]; formato?: Formato; rotulo?
         <li key={s.id}>
           <a href={link.sinal(s.id)}>
             <span class="linha-topo">
-              <ChipSeveridade severidade={s.severidade} area={s.area} />
+              {/* só a área, em selo neutro: a gravidade é da regra e fica no cartão dela, nunca na linha
+                  que traz o nome de uma empresa (D46) */}
+              <span class="chip">{AREA[s.area] ?? s.area}</span>
               {s.status !== 'novo' && <ChipStatus status={s.status} />}
             </span>
             <span class="titulo">{s.titulo}</span>

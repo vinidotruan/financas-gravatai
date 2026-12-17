@@ -122,7 +122,6 @@ export function TelaSinal({ id }: { id: string }) {
           <Topo titulo={s.nome} sub={s.titulo} volta={link.regra(s.regra_id)} />
           <main class="conteudo">
             <div class="chips">
-              <ChipSeveridade severidade={s.severidade} area={s.area} />
               <ChipStatus status={s.status} />
               {!s.ativo && <span class="chip">não aparece mais nos dados</span>}
             </div>
@@ -149,6 +148,7 @@ export function TelaSinal({ id }: { id: string }) {
               <span class="rotulo">Regra</span>
               <a class="cartao" href={link.regra(s.regra_id)}>
                 <span class="linha-topo"><strong>{s.nome}</strong><span class="mono apagado pequeno">{s.regra_id} v{s.regra_versao}</span></span>
+                <ChipSeveridade severidade={s.severidade} area={s.area} />
                 <p class="pequeno">{frase(s.limiar)}</p>
                 <p class="apagado pequeno">{s.base_legal}</p>
               </a>
