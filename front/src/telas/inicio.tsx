@@ -1,4 +1,4 @@
-import { BarraProgresso, BarrasValor, CartaoPergunta, Grupo } from '../componentes/cartoes'
+import { BarraProgresso, BarrasValor, CartaoCapa, CartaoPergunta, Grupo } from '../componentes/cartoes'
 import { useCarregar } from '../componentes/carregar'
 import { MedidorLRF } from '../componentes/medidor'
 import { BlocoPadrao, capaPadrao, ColunasAno } from '../componentes/padrao'
@@ -24,14 +24,14 @@ function QuemMaisRecebeu({ r }: { r: Inicio['recebeu'] }) {
   const temPadrao = c.anos.some((a) => a.ate === null)
   const um = (n: number) => pctDireto(n, 1)
   return (
-    <CartaoPergunta pergunta={`Quem mais recebeu da prefeitura em ${r.ano}`} href={link.fichas('fornecedores', `pago-${r.ano}`)}
-      rotuloLink={temPadrao ? 'Ver todas e a evolução por ano' : 'Ver todas'}>
-      <span class="valor-grande">{brlCurto(r.total)}</span>
-      <p class="apagado pequeno">
-        {r.total_empresas > 0
-          ? `pagos no ano, ${brlCurto(r.total_empresas)} deles a empresas. As cinco maiores somam ${pct(r.empresas.reduce((s, e) => s + e.valor, 0) / r.total_empresas)}:`
-          : 'pagos no ano. As cinco empresas que mais receberam:'}
-      </p>
+    <CartaoCapa href={link.fichas('fornecedores', `pago-${r.ano}`)} rotuloLink={temPadrao ? 'Ver todas e a evolução por ano' : 'Ver todas'}
+      capa={{
+        manchete: `Em ${r.ano}, a prefeitura pagou`,
+        valor: brlCurto(r.total),
+        nota: r.total_empresas > 0
+          ? <><strong>{brlCurto(r.total_empresas)}</strong> deles a empresas. As cinco empresas que mais receberam somam <strong>{pct(r.empresas.reduce((s, e) => s + e.valor, 0) / r.total_empresas)}</strong> disso:</>
+          : 'As cinco empresas que mais receberam:',
+      }}>
       <BarrasValor formato={brlCurto}
         linhas={r.empresas.map((e) => ({ chave: e.id, nome: e.nome, valor: e.valor, href: link.fornecedor(e.id) }))} />
       {temPadrao && (
@@ -45,7 +45,7 @@ function QuemMaisRecebeu({ r }: { r: Inicio['recebeu'] }) {
       <p class="apagado pequeno">
         Sem órgãos públicos e bancos. Fonte: TCE-RS{!temPadrao && r.ate ? `, ${r.ano_corrente} até ${data(r.ate)}` : ''}.
       </p>
-    </CartaoPergunta>
+    </CartaoCapa>
   )
 }
 
@@ -68,7 +68,7 @@ function PadroesPagamentos({ r }: { r: Inicio['recebeu'] }) {
     (v) => `dezembro teve ${v} do que a prefeitura pagou a empresas no ano`)
   const fraseSemestre = frasePadrao(p.semestre1, completos.map((a) => ({ ano: a.ano, valor: a.pct_semestre1 })), um,
     (v) => `o primeiro semestre teve ${v} do que a prefeitura pagou a empresas no ano`)
-  // capa de cada bloco (teste): a mesma frase, em manchete, número grande e nota
+  // capa de cada bloco (D51): a mesma frase, em manchete, número e nota
   const capaTotal = capaPadrao(partesPadrao(p.total, completos.map((a) => ({ ano: a.ano, valor: a.pago })), brlCurto,
     (v) => `a prefeitura pagou a empresas ${v}`))
   const capaDezembro = capaPadrao(partesPadrao(p.dezembro, completos.map((a) => ({ ano: a.ano, valor: a.pct_dezembro })), um,
@@ -124,7 +124,7 @@ function PadroesPagamentos({ r }: { r: Inicio['recebeu'] }) {
           href={link.fichas('fornecedores')} rotuloLink="Ver as empresas"
           capa={{
             manchete: `Receberam da prefeitura em todos os ${p.anos_completos} anos completos`,
-            numero: num(p.empresas_fixas), unidade: 'empresas',
+            valor: num(p.empresas_fixas), unidade: 'empresas',
             nota: <>Elas ficaram com {Math.min(...fixas) === Math.max(...fixas) ? <strong>{um(fixas[0])}</strong> : <><strong>{um(Math.min(...fixas))}</strong> a <strong>{um(Math.max(...fixas))}</strong></>} do que a prefeitura pagou a empresas em cada um desses anos.</>,
           }}
           metodo={<>
@@ -144,21 +144,25 @@ function PadroesPagamentos({ r }: { r: Inicio['recebeu'] }) {
 function Emendas({ e }: { e: Inicio['emendas'] }) {
   const fracao = e.indicado > 0 ? e.transferido / e.indicado : 0
   return (
-    <CartaoPergunta pergunta="Quanto das emendas chegou à cidade" href={link.emendas()} rotuloLink="Ver emendas">
-      <span class="valor-grande">{pct(fracao)}</span>
+    <CartaoCapa href={link.emendas()} rotuloLink="Ver emendas"
+      capa={{
+        manchete: 'Das emendas Pix indicadas para a cidade, já foi transferido',
+        valor: pct(fracao),
+        nota: <><strong>{brlCurto(e.transferido)}</strong> de <strong>{brlCurto(e.indicado)}</strong> indicados.</>,
+      }}>
       <BarraProgresso parte={e.transferido} todo={e.indicado} rotulo={`${pct(fracao)} do indicado já foi transferido`} />
-      <p class="apagado pequeno">{brlCurto(e.transferido)} transferidos de {brlCurto(e.indicado)} indicados em emendas Pix.</p>
-    </CartaoPergunta>
+    </CartaoCapa>
   )
 }
 
 function Parados({ p }: { p: Inicio['parados'] }) {
   return (
-    <CartaoPergunta pergunta="Pedidos parados na Câmara" href={link.pedidos()} rotuloLink="Ver pedidos">
-      <span class="valor-grande">{num(p.total)}</span>
-      <p class="apagado pequeno">
-        Pedidos de providência e indicações em comissão, pauta ou parecer na Câmara há mais de {p.dias} dias.
-      </p>
+    <CartaoCapa href={link.pedidos()} rotuloLink="Ver pedidos"
+      capa={{
+        manchete: `Parados na Câmara há mais de ${p.dias} dias`,
+        valor: num(p.total), unidade: p.total === 1 ? 'pedido' : 'pedidos',
+        nota: 'de providência e indicações, em comissão, pauta ou parecer.',
+      }}>
       {p.por_situacao.length > 0 && (
         <ul class="pequeno situacoes">
           {p.por_situacao.slice(0, 3).map((s) => <li key={s.situacao}>{s.situacao}: <strong>{num(s.pedidos)}</strong></li>)}
@@ -169,24 +173,26 @@ function Parados({ p }: { p: Inicio['parados'] }) {
           Ainda conferindo a situação de {num(p.sem_situacao)} pedidos: ela chega aos poucos, 2.000 por dia.
         </p>
       )}
-    </CartaoPergunta>
+    </CartaoCapa>
   )
 }
 
 function Partidos({ partidos }: { partidos: Inicio['partidos'] }) {
+  if (!partidos.length) {
+    return (
+      <CartaoPergunta pergunta="Partido que mais pediu obras e serviços">
+        <p class="vazio">Sem pedidos com partido.</p>
+      </CartaoPergunta>
+    )
+  }
   return (
-    <CartaoPergunta pergunta="Partido que mais pediu obras e serviços">
-      {partidos.length ? (
-        <>
-          <span class="valor-grande">{partidos[0].partido}</span>
-          <BarrasValor formato={num} linhas={partidos.map((p) => ({ chave: p.partido, nome: p.partido, valor: p.pedidos }))} />
-          <p class="apagado pequeno">
-            Pedidos de providência e indicações, pelo partido do vereador na época de cada pedido. Pedido de dois
-            vereadores do mesmo partido conta uma vez.
-          </p>
-        </>
-      ) : <p class="vazio">Sem pedidos com partido.</p>}
-    </CartaoPergunta>
+    <CartaoCapa capa={{ manchete: 'Partido que mais pediu obras e serviços', valor: partidos[0].partido }}>
+      <BarrasValor formato={num} linhas={partidos.map((p) => ({ chave: p.partido, nome: p.partido, valor: p.pedidos }))} />
+      <p class="apagado pequeno">
+        Pedidos de providência e indicações, pelo partido do vereador na época de cada pedido. Pedido de dois
+        vereadores do mesmo partido conta uma vez.
+      </p>
+    </CartaoCapa>
   )
 }
 
@@ -202,14 +208,14 @@ function Bairros({ bairros }: { bairros: Inicio['bairros'] }) {
 function Folha({ f }: { f: Inicio['folha'] }) {
   if (!f) return null
   return (
-    <CartaoPergunta pergunta="A folha da prefeitura está perto do limite?" href={link.contas()} rotuloLink="Ver contas">
-      <span class="valor-grande">{pctDireto(f.pct_rcl)}</span>
+    <CartaoCapa href={link.contas()} rotuloLink="Ver contas"
+      capa={{
+        manchete: `No ${f.periodo}º quadrimestre de ${f.exercicio}, foi para pessoal`,
+        valor: pctDireto(f.pct_rcl),
+        nota: <>da receita corrente líquida da prefeitura. A Lei de Responsabilidade Fiscal acende o alerta em <strong>{pctDireto(f.limite_alerta, 1)}</strong> e o máximo é <strong>{pctDireto(f.limite_maximo, 0)}</strong>.</>,
+      }}>
       <MedidorLRF ultimo={f} />
-      <p class="apagado pequeno">
-        da receita corrente líquida vai para pessoal ({f.periodo}º quadrimestre de {f.exercicio}). A Lei de
-        Responsabilidade Fiscal acende o alerta em {pctDireto(f.limite_alerta, 1)} e o máximo é {pctDireto(f.limite_maximo, 0)}.
-      </p>
-    </CartaoPergunta>
+    </CartaoCapa>
   )
 }
 

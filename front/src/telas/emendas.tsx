@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import { Barra, Cartao, Detalhe } from '../componentes/cartoes'
+import { Barra, type Capa, Cartao, CartaoCapa, Detalhe } from '../componentes/cartoes'
 import { useCarregar } from '../componentes/carregar'
 import { AreasEmendas, CargosEmendas } from '../componentes/graficos'
 import { BlocoPadrao, ColunasAno, type PontoAno } from '../componentes/padrao'
@@ -34,6 +34,19 @@ function fraseChegou(pontos: PontoAno[], ano: number | 'todos'): string {
   if (escolhido) return `Das emendas indicadas em ${escolhido.ano}, ${parte(escolhido)} já foi transferido.`
   return `Das emendas indicadas em ${ultimo.ano}, ${parte(ultimo)} já foi transferido.`
     + (anterior ? ` Das de ${anterior.ano}, ${parte(anterior)}.` : '')
+}
+
+/** A mesma frase em capa (D51): manchete, o percentual e, sem ano escolhido, o ano anterior na nota. */
+function capaChegou(pontos: PontoAno[], ano: number | 'todos'): Capa {
+  const [ultimo, anterior] = [...pontos].reverse()
+  const parte = (p: PontoAno) => pct(fracao(p.parte ?? 0, p.valor))
+  const escolhido = pontos.find((p) => p.ano === ano)
+  const de = escolhido ?? ultimo
+  return {
+    manchete: `Das emendas indicadas em ${de.ano}, já foi transferido`,
+    valor: parte(de),
+    nota: !escolhido && anterior ? <>Das de {anterior.ano}, <strong>{parte(anterior)}</strong>.</> : undefined,
+  }
 }
 
 /** Uma emenda na lista: a barra verde é o que já foi transferido do valor indicado. */
@@ -76,12 +89,14 @@ export function TelaEmendas() {
                     <button key={a} type="button" class="filtro mono" aria-pressed={ano === a} onClick={() => setAno(a)}>{a}</button>
                   ))}
                 </div>
-                <Cartao titulo={`Indicado para a cidade${ano === 'todos' ? '' : ` em ${ano}`}`}>
-                  <span class="valor-grande">{brlCurto(indicado)}</span>
-                  <p class="apagado pequeno">{brlCurto(transferido)} já transferidos, em {num(planos)} {planos === 1 ? 'plano' : 'planos'}</p>
-                </Cartao>
+                <CartaoCapa capa={{
+                  manchete: `Indicado para a cidade${ano === 'todos' ? '' : ` em ${ano}`}`,
+                  valor: brlCurto(indicado),
+                  nota: <><strong>{brlCurto(transferido)}</strong> já transferidos, em <strong>{num(planos)}</strong> {planos === 1 ? 'plano' : 'planos'}.</>,
+                }} />
                 {pontos.length > 0 && (
                   <BlocoPadrao pergunta="Quanto das emendas de cada ano já chegou?" mudou={fraseChegou(pontos, ano)}
+                    capa={capaChegou(pontos, ano)}
                     metodo={<>
                       <p>O ano é o da indicação da emenda. A coluna inteira é o valor indicado; a parte preenchida é o transferido, a soma das ordens bancárias registradas no Transferegov.</p>
                       <p>Emenda recente costuma ter menos transferido porque o repasse leva meses. Por isso a diferença entre os anos não mede atraso.</p>

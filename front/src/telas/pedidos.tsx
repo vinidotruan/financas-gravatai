@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import { Cartao } from '../componentes/cartoes'
+import { type Capa, Cartao, CartaoCapa } from '../componentes/cartoes'
 import { useCarregar } from '../componentes/carregar'
 import { BlocoPadrao, ColunasAno, type PontoAno } from '../componentes/padrao'
 import { Carregado, ChipCargo, Fontes, Foto, Rodape, Topo } from '../componentes/pecas'
@@ -36,15 +36,24 @@ function BlocoPedidosAno({ p, tema, ano }: { p: Pedidos; tema?: string; ano: Ano
   if (!pontos.some((x) => x.valor > 0)) return null
   const completos = pontos.filter((x) => !x.parcial)
   let frase = 'Ainda não há dois anos completos para comparar.'
+  // a capa (D51) só existe quando há um ano com mais pedidos; nos outros casos fica a pergunta com a frase
+  let capa: Capa | undefined
   if (completos.length >= 2) {
     const mais = completos.reduce((a, b) => (b.valor > a.valor ? b : a))
     const menos = completos.reduce((a, b) => (b.valor < a.valor ? b : a))
     frase = mais.valor === menos.valor
       ? `Os anos completos tiveram o mesmo número de pedidos: ${num(mais.valor)} por ano.`
       : `Entre os anos completos, ${mais.ano} teve mais pedidos (${num(mais.valor)}) e ${menos.ano} teve menos (${num(menos.valor)}).`
+    if (mais.valor !== menos.valor) {
+      capa = {
+        manchete: `O ano completo com mais pedidos${tema ? ` de ${tema}` : ''} foi ${mais.ano}, com`,
+        valor: num(mais.valor), unidade: mais.valor === 1 ? 'pedido' : 'pedidos',
+        nota: <>{menos.ano} teve menos: <strong>{num(menos.valor)}</strong>.</>,
+      }
+    }
   }
   return (
-    <BlocoPadrao pergunta={tema ? `Os pedidos de ${tema} aumentaram?` : 'Os pedidos aumentaram?'} mudou={frase}
+    <BlocoPadrao pergunta={tema ? `Os pedidos de ${tema} aumentaram?` : 'Os pedidos aumentaram?'} mudou={frase} capa={capa}
       metodo={<>
         <p>Contam os pedidos de providência e as indicações, pelo ano da proposição na Câmara.</p>
         <p>A numeração dos pedidos continua de um ano para o outro dentro da mesma legislatura, então um número alto no começo do ano não é falta de dado.</p>
@@ -104,10 +113,11 @@ export function TelaPedidos({ tema }: { tema?: string }) {
               <>
                 <FiltroAno anos={p.anos} ano={ano} mudar={setAno} />
                 <FiltroTema temas={p.temas} tema={tema} mudar={(t) => { location.hash = link.pedidos(t) }} />
-                <Cartao titulo={`${tema ?? 'Todos os temas'} · ${ano === 'todos' ? 'todos os anos' : ano}`}>
-                  <span class="valor-grande">{num(total)}</span>
-                  <p class="apagado pequeno">pedidos de providência e indicações</p>
-                </Cartao>
+                <CartaoCapa capa={{
+                  manchete: `${tema ?? 'Todos os temas'}, ${ano === 'todos' ? 'em todos os anos' : `em ${ano}`}`,
+                  valor: num(total), unidade: total === 1 ? 'pedido' : 'pedidos',
+                  nota: 'de providência e indicações.',
+                }} />
 
                 <BlocoPedidosAno p={p} tema={tema} ano={ano} />
 
@@ -186,9 +196,10 @@ export function TelaVereador({ id }: { id: string }) {
               sub={<><ChipCargo cargo={ver.cargo} />{ver.cargo && ver.partido && ' '}{ver.partido}</>} />
             <main class="conteudo">
               <FiltroAno anos={anos} ano={ano} mudar={setAno} />
-              <Cartao titulo={`Pedidos ${ano === 'todos' ? 'em todos os anos' : `em ${ano}`}`}>
-                <span class="valor-grande">{num(temas.reduce((s, t) => s + t.n, 0))}</span>
-              </Cartao>
+              <CartaoCapa capa={{
+                manchete: `Pedidos ${ano === 'todos' ? 'em todos os anos' : `em ${ano}`}`,
+                valor: num(temas.reduce((s, t) => s + t.n, 0)),
+              }} />
               <Cartao titulo="Por tema">
                 <Ranking linhas={temas} vazio="Nenhum pedido nesse ano." />
               </Cartao>

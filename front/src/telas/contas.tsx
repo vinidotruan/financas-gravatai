@@ -1,13 +1,13 @@
 import { useState } from 'preact/hooks'
 import { useCarregar } from '../componentes/carregar'
-import { BarrasValor, Cartao, CartaoPergunta, Grupo } from '../componentes/cartoes'
+import { BarrasValor, Cartao, CartaoCapa, CartaoPergunta, Grupo } from '../componentes/cartoes'
 import { useLargura } from '../componentes/largura'
 import { Legenda } from '../componentes/legenda'
 import { MedidorLRF } from '../componentes/medidor'
-import { BlocoPadrao, ColunasAno } from '../componentes/padrao'
+import { BlocoPadrao, capaPadrao, ColunasAno } from '../componentes/padrao'
 import { Carregado, Fontes, Rodape, Topo } from '../componentes/pecas'
 import { dados } from '../dados'
-import { brl, brlCurto, brlMi, data, frasePadrao, pctDireto } from '../formato'
+import { brl, brlCurto, brlMi, data, frasePadrao, partesPadrao, pctDireto } from '../formato'
 import type { AreasGasto, LimitePessoal, MinimoLegal, ResultadoAnual } from '../tipos'
 
 /** Valor curto para caber em cima da coluna: "R$ 344 mi", "R$ 23,9 mi", "R$ 380 mil". */
@@ -46,6 +46,12 @@ function Areas({ a }: { a: AreasGasto }) {
       (v) => `a prefeitura pagou ${v} em ${naFrase}`)
     : frasePadrao(area.parte, completos.map((x) => ({ ano: x.ano, valor: x.pct })), um,
       (v) => `${v} do que a prefeitura pagou no ano foi para ${naFrase}`)
+  // a capa (D51) diz a mesma frase em outra ordem, para o número ficar no meio dela
+  const capa = capaPadrao(modo === 'valor'
+    ? partesPadrao(area.valor, completos.map((x) => ({ ano: x.ano, valor: x.pago })), brlCurto,
+      (v) => `a prefeitura pagou ${v} em ${naFrase}`)
+    : partesPadrao(area.parte, completos.map((x) => ({ ano: x.ano, valor: x.pct })), um,
+      (v) => `foi para ${naFrase} ${v} do que a prefeitura pagou no ano`))
 
   const pergunta = modo === 'valor' ? `${area.funcao}: quanto a prefeitura pagou por ano?` : `${area.funcao}: que parte do total do ano?`
   // o seletor e o filtro mudam só este cartão, então ficam dentro dele, logo abaixo da pergunta (D50)
@@ -74,7 +80,7 @@ function Areas({ a }: { a: AreasGasto }) {
         </CartaoPergunta>
       )}
       {frase ? (
-        <BlocoPadrao pergunta={pergunta} mudou={frase} controles={controles}
+        <BlocoPadrao pergunta={pergunta} mudou={frase} controles={controles} capa={capa}
           metodo={<>
             <p>
               A área é a função orçamentária que a própria prefeitura informa ao TCE-RS em cada pagamento
@@ -142,6 +148,16 @@ function Minimos({ lista }: { lista: MinimoLegal[] }) {
           <BlocoPadrao key={m.area}
             pergunta={`${t.titulo}: a prefeitura aplicou o mínimo de ${minimo} dos impostos?`}
             mudou={frase}
+            // a capa (D51) guarda o "declarou": o número é da prefeitura, e quem julga é o TCE-RS (D49)
+            capa={{
+              manchete: `Em ${m.ano}, a prefeitura declarou ter aplicado ${t.onde}`,
+              valor: pctDireto(m.pct),
+              nota: <>
+                da receita de impostos{m.aplicado != null && <> (<strong>{brlCurto(m.aplicado)}</strong>)</>}. O mínimo da lei é <strong>{minimo}</strong>.
+                {m.completos > 1 && <> Nos {m.completos} anos completos, ficou entre <strong>{pctDireto(m.menor)}</strong> e <strong>{pctDireto(m.maior)}</strong>.</>}
+                {m.abaixo.length > 0 && ` Abaixo do mínimo em ${m.abaixo.join(', ')}.`}
+              </>,
+            }}
             metodo={<>
               <p>
                 A lei manda o município aplicar {t.onde} pelo menos {minimo} do que arrecada com impostos, contando
@@ -181,8 +197,10 @@ function Minimos({ lista }: { lista: MinimoLegal[] }) {
 
 function Medidor({ ultimo }: { ultimo: LimitePessoal }) {
   return (
-    <Cartao titulo={`Pessoal sobre a RCL · ${ultimo.periodo}º quadrimestre de ${ultimo.exercicio}`}>
-      <span class="valor-grande">{pctDireto(ultimo.pct_rcl)}</span>
+    <CartaoCapa capa={{
+      manchete: `Pessoal sobre a RCL no ${ultimo.periodo}º quadrimestre de ${ultimo.exercicio}`,
+      valor: pctDireto(ultimo.pct_rcl),
+    }}>
       <MedidorLRF ultimo={ultimo} />
       <p class="apagado pequeno">
         Limites da LRF: alerta {pctDireto(ultimo.limite_alerta, 1)}, prudencial {pctDireto(ultimo.limite_prudencial, 1)},
@@ -191,7 +209,7 @@ function Medidor({ ultimo }: { ultimo: LimitePessoal }) {
       <p class="pequeno">
         Despesa com pessoal de {brl(ultimo.despesa_pessoal)} sobre RCL ajustada de {brl(ultimo.rcl_ajustada)}.
       </p>
-    </Cartao>
+    </CartaoCapa>
   )
 }
 

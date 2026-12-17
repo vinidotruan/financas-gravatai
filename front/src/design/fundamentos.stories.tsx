@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/preact-vite'
-import { Cartao, Numeros } from '../componentes/cartoes'
+import { Cartao, CartaoCapa, NumeroCapa, Numeros } from '../componentes/cartoes'
 import { Amostra, Grupo } from './Amostra'
 
 const meta: Meta = { title: 'Fundamentos', parameters: { layout: 'padded' } }
@@ -34,11 +34,11 @@ export const Cores: StoryObj = {
   ),
 }
 
-/** Seis tamanhos (tokens.css). A hierarquia vem do tamanho e do peso; a cor fica para o dado (D50). */
+/** Os tamanhos de texto (tokens.css). A hierarquia vem do tamanho e do peso; a cor fica para o dado (D50). */
 export const Tipografia: StoryObj = {
   render: () => (
     <div style={{ display: 'grid', gap: '18px' }}>
-      <div><span class="rotulo">--t-numero, Archivo 32 negrito, na cor do texto: o número principal da tela</span><div class="valor-grande">R$ 10,37 mi</div></div>
+      <div><span class="rotulo">--t-capa, Archivo até 72, peso 800, na cor do texto: o número principal de um cartão (encolhe para caber na largura)</span><NumeroCapa valor="R$ 10,37 mi" /></div>
       <div><span class="rotulo">--t-titulo, Archivo 22: título da tela e título de grupo</span><h1>Pedidos à prefeitura</h1></div>
       <div><span class="rotulo">--t-sub, Archivo 17: título e valor de cartão</span><h2 class="titulo-cartao">Quem mais pediu</h2><div class="valor" style={{ fontSize: 'var(--t-sub)' }}>R$ 2,69 mi</div></div>
       <div><span class="rotulo">--t-texto, Public Sans 15: texto corrido e listas</span><p>Solicita ao Poder Executivo Municipal a colocação de duas tampas de bueiro.</p></div>
@@ -54,10 +54,10 @@ export const Cartoes: StoryObj = {
   name: 'Cartões',
   render: () => (
     <div style={{ display: 'grid', gap: '16px' }}>
-      <Cartao titulo="Indicado para a cidade">
-        <span class="valor-grande">R$ 10,37 mi</span>
-        <p class="apagado pequeno">R$ 5,55 mi já transferidos, em 34 planos</p>
-      </Cartao>
+      <CartaoCapa capa={{
+        manchete: 'Indicado para a cidade', valor: 'R$ 10,37 mi',
+        nota: <><strong>R$ 5,55 mi</strong> já transferidos, em <strong>34</strong> planos.</>,
+      }} />
       <Cartao titulo="Emendas para a cidade">
         <Numeros itens={[{ rotulo: 'Planos', valor: '34' }, { rotulo: 'Indicado', valor: 'R$ 10,37 mi' }, { rotulo: 'Transferido', valor: 'R$ 5,55 mi' }]} />
       </Cartao>

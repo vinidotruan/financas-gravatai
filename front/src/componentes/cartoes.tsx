@@ -1,5 +1,6 @@
-import { createContext, type ComponentChildren } from 'preact'
+import { createContext, toChildArray, type ComponentChildren } from 'preact'
 import { useContext, useId, useState } from 'preact/hooks'
+import { separarUnidade } from '../formato'
 
 /* A anatomia de todo bloco do painel (D50), na mesma ordem em qualquer tela:
    título, resposta (frase ou número), gráfico ou lista, nota, método e link.
@@ -45,6 +46,66 @@ export function CartaoPergunta(props: {
   pergunta: string; children: ComponentChildren; href?: string; rotuloLink?: string
 }) {
   return <Cartao titulo={props.pergunta} href={props.href} rotuloLink={props.rotuloLink}>{props.children}</Cartao>
+}
+
+/* Capa (D51): todo cartão que responde com um número abre do mesmo jeito, em qualquer tela.
+   A manchete é o começo da frase (ou o nome do número), o número é o dado e a nota fecha a frase.
+   Gráfico ou lista continuam embaixo, depois de um fio, como a prova do número. */
+export interface Capa {
+  /** Ocupa o lugar do título do cartão. */
+  manchete: string
+  /** O valor já formatado ("R$ 633,34 mi", "9,4%", "318"). "R$" e "mi" saem menores, em cinza. */
+  valor: string
+  /** Unidade por extenso, quando o valor não traz a sua ("empresas", "pedidos"). */
+  unidade?: string
+  /** O resto da frase, com os números de comparação em <strong>. */
+  nota?: ComponentChildren
+}
+
+/** O número principal de um cartão. Cabe sempre em uma linha: o tamanho sai da largura da caixa
+    e do número de letras (prefixo e unidade contam menos, porque saem menores). */
+export function NumeroCapa({ valor, unidade }: { valor: string; unidade?: string }) {
+  const p = separarUnidade(valor)
+  const un = unidade ?? p.unidade
+  const menor = (t?: string | null) => (t ? 0.5 + t.length * 0.45 : 0)
+  const letras = p.numero.length + menor(p.prefixo) + menor(un)
+  return (
+    <div class="capa-medida">
+      <p class="capa-numero" style={{ '--letras': String(letras) }}>
+        {p.prefixo && <><span class="capa-unidade">{p.prefixo}</span> </>}
+        {p.numero}{un && <> <span class="capa-unidade">{un}</span></>}
+      </p>
+    </div>
+  )
+}
+
+/** Cartão com capa: manchete, número, nota; depois do fio, os controles e a prova (gráfico ou lista); o método e o link. */
+export function CartaoCapa(props: {
+  capa: Capa
+  /** Seletor ou filtro que muda só este cartão. Fica depois do fio, junto do gráfico, para não cortar a frase da capa. */
+  controles?: ComponentChildren
+  /** Gráfico, lista ou medidor que sustenta o número. */
+  children?: ComponentChildren
+  /** Abre em "Como foi calculado". */
+  metodo?: ComponentChildren
+  href?: string
+  rotuloLink?: string
+  classe?: string
+}) {
+  const c = props.capa
+  return (
+    <Cartao titulo={c.manchete} classe={`capa ${props.classe ?? ''}`} href={props.href} rotuloLink={props.rotuloLink}>
+      <NumeroCapa valor={c.valor} unidade={c.unidade} />
+      {c.nota && <p class="capa-nota">{c.nota}</p>}
+      {(props.controles || toChildArray(props.children).length > 0) && (
+        <div class="capa-prova">
+          {props.controles && <div class="controles">{props.controles}</div>}
+          {props.children}
+        </div>
+      )}
+      {props.metodo && <Detalhe resumo="Como foi calculado">{props.metodo}</Detalhe>}
+    </Cartao>
+  )
 }
 
 /** Dois ou três números lado a lado, cada um com o nome em cima e, se tiver, uma nota embaixo. */

@@ -1,6 +1,6 @@
 import { Fragment } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import { Cartao } from '../componentes/cartoes'
+import { Cartao, NumeroCapa } from '../componentes/cartoes'
 import { useCarregar } from '../componentes/carregar'
 import { Carregado, ChipSeveridade, ChipStatus, Fontes, Rodape, Topo } from '../componentes/pecas'
 import { dados, podeRevisar, revisar } from '../dados'
@@ -129,7 +129,7 @@ export function TelaSinal({ id }: { id: string }) {
               {s.observado && s.valor_observado != null && (
                 <div class="bloco">
                   <span class="rotulo">{s.observado.rotulo}</span>
-                  <span class="valor-grande">{formatar(s.valor_observado, s.observado.formato)}</span>
+                  <NumeroCapa valor={formatar(s.valor_observado, s.observado.formato)} />
                 </div>
               )}
             </Cartao>

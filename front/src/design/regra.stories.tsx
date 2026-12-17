@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/preact-vite'
-import { BarraProgresso, BarrasValor, Cartao, Grupo } from '../componentes/cartoes'
+import { BarraProgresso, BarrasValor, Cartao, CartaoCapa, Grupo } from '../componentes/cartoes'
 import { Legenda } from '../componentes/legenda'
-import { BlocoPadrao, ColunasAno } from '../componentes/padrao'
+import { BlocoPadrao, capaPadrao, ColunasAno } from '../componentes/padrao'
 
 const meta: Meta = { title: 'Fundamentos/Regra', parameters: { layout: 'padded' } }
 export default meta
@@ -95,6 +95,26 @@ export const Espacos: StoryObj = {
       <Grupo titulo="Outro grupo">
         <Cartao titulo="Cartão"><p class="apagado pequeno">O título do cartão fica sempre dentro dele.</p></Cartao>
       </Grupo>
+    </div>
+  ),
+}
+
+/** Cartão que responde com um número abre com a capa (D51): a manchete começa a frase, o número é o dado
+ *  e a nota termina a frase. O gráfico ou a lista vêm depois do fio, como a prova. Sem número a destacar,
+ *  o cartão fica com o título e a frase da história 1. */
+export const CapaDoCartao: StoryObj = {
+  name: '6. Capa: o cartão que responde com um número',
+  render: () => (
+    <div style={{ display: 'grid', gap: 'var(--e-4)' }}>
+      <BlocoPadrao pergunta="" mudou="" href="#" rotuloLink="6. Link para o detalhe"
+        capa={capaPadrao({ manchete: '1. Manchete: o começo da frase', valor: 'R$ 633,34 mi', depois: '3. Nota: o resto da frase',
+          outros: { min: 'R$ 297,66 mi', max: 'R$ 361,59 mi' } })}
+        metodo={<p>5. Método: abre e fecha, sempre com este nome.</p>}>
+        <ColunasAno compacto pontos={[{ ano: 2022, valor: 297.66 }, { ano: 2023, valor: 361.59 }, { ano: 2024, valor: 633.34 }]}
+          formato={(n) => `R$ ${Math.round(n)} mi`} destaque={2024} rotuloValor="4. Prova: o gráfico ou a lista" />
+      </BlocoPadrao>
+      <CartaoCapa capa={{ manchete: 'Receberam da prefeitura em todos os 4 anos completos', valor: '318', unidade: 'empresas',
+        nota: 'O número (2) ocupa uma linha só e encolhe para caber. "R$", "mi", "%" e a unidade saem menores, em cinza.' }} />
     </div>
   ),
 }

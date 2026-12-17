@@ -20,9 +20,9 @@ export const QuatroAnos: StoryObj = {
   ),
 }
 
-/** Capa (teste de 17/12/2026): a mesma frase em manchete, número de cartaz e nota; o gráfico fica embaixo. */
+/** Capa (D51): a mesma frase em manchete, número e nota; o gráfico fica embaixo, como a prova do número. */
 export const ComCapa: StoryObj = {
-  name: 'Com capa (teste)',
+  name: 'Com capa',
   render: () => (
     <BlocoPadrao pergunta="A prefeitura pagou mais a empresas em algum ano?" mudou="" metodo={metodo}
       capa={capaPadrao({ manchete: 'Em 2024, a prefeitura pagou a empresas', valor: 'R$ 633,34 mi', depois: '', outros: { min: 'R$ 297,66 mi', max: 'R$ 361,59 mi' } })}>

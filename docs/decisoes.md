@@ -1076,6 +1076,80 @@ da D39. 3) Publicar: nada foi enviado ao site.
 
 ---
 
+### D51 · Capa do cartão: manchete, número de cartaz e a prova embaixo · 17/12/2026 · em aberto (proposta: vale no código local, no ramo `teste-capa-inicio`, aguarda o ok do Ruan para publicar)
+
+**Problema.** Os cards para Instagram (protótipo em `scripts/cards.py`) dizem uma coisa só, com uma
+manchete e um número enorme. O Ruan perguntou: "E se mudássemos a estética do site pra isso? Ao invés
+desses gráficos?". No site, o número da resposta ficava dentro de uma frase de 15 px ou num número de
+26 px, e o gráfico ocupava quase todo o cartão: quem passa o dedo vê barras antes de saber o que elas
+dizem. Tirar o gráfico, porém, tiraria a prova: o projeto mostra de onde o número vem.
+
+**Decisão.** O cartão que responde com um número ganha uma capa, e o gráfico fica, embaixo dela. Teste
+nos quatro padrões do Início (commit `1ccb434`), aprovado pelo Ruan ("Boa"), e depois levado às outras
+telas.
+
+1. **Ordem do cartão com capa.** Manchete (o título do cartão, 22 px, peso 700: o começo da frase ou o
+   nome do número), número de cartaz, nota (o resto da frase, com os números de comparação em negrito),
+   um fio, e a prova: controles daquele cartão, gráfico, lista ou medidor. Depois, "Como foi calculado"
+   e o link. Isto troca a ordem do item 1 da D50 só nesses cartões: os controles descem para junto do
+   gráfico que eles mudam, para não cortar a frase entre a manchete e o número.
+2. **Número de cartaz.** Archivo 800, na cor do texto (a D50 já tirou a cor do número grande), numa
+   linha só, com teto de 72 px (`--t-capa`). O tamanho sai da largura do cartão e do número de letras
+   (consulta de contêiner em `.capa-medida`), sem medir nada com script: "55,0 %" chega a 72 px e
+   "R$ 944,60 mi" fica menor, sempre cabendo em 360 px. "R$", "mi", "%", "dias" e "pedidos" vão ao
+   lado, menores (0,42 do tamanho) e em cinza.
+3. **A frase é a mesma.** Manchete + número + nota, lidos em sequência, dão a frase que já existia
+   (`partesPadrao` e `partesConcentracao` em `formato.ts` cortam a frase em partes; `frasePadrao`
+   continua igual). Dados e contas não mudaram. Nos mínimos da lei a manchete mantém "a prefeitura
+   declarou ter aplicado" (D49: quem julga é o TCE-RS).
+4. **Quem ganha capa.** Todo cartão cuja resposta é um número: os padrões ano a ano, a concentração nas
+   10 maiores empresas, os totais de Emendas e de Pedidos, a área e os mínimos em Contas, o gasto com
+   pessoal, e no Início também quem mais recebeu, emendas, pedidos parados, partido que mais pediu e
+   folha. Na tela de um caso de sinal, o valor observado usa o mesmo número de cartaz, no lugar do
+   antigo `.valor-grande`.
+5. **Quem não ganha.** Cartão sem número para destacar continua com pergunta e frase: "para que áreas
+   foi o dinheiro", bairros, listas, rastro da emenda, e o padrão sem ano que se destaque (ex.: tema
+   de pedidos sem ano completo maior que os outros).
+6. **Movimento.** Na entrada da tela, manchete, número e nota aparecem em sequência (40 ms entre um e
+   outro, 250 ms, curva de saída da D50). Trocar um filtro troca o número sem animar de novo. Com
+   `prefers-reduced-motion`, nada se move.
+
+**O que cada skill trouxe.** `impeccable`: nada de rótulo pequeno em cima do título nem letra
+monoespaçada de enfeite; número gigante só onde o cartão de fato responde com um número; teto de
+tamanho (72 px) e o detector sem achados. `emil-design-eng`: o tamanho do número calculado pela
+largura do cartão, o número numa linha só, sem animar de novo a cada filtro, e os controles ao lado do
+gráfico que eles mudam. `transitions-dev`: a entrada em sequência com `@starting-style`, os 40 e
+250 ms e o corte com `prefers-reduced-motion`.
+
+**Conferência.** Na cópia local, com os dados públicos, em 360 px, claro e escuro, pelo caminho de
+toques a partir do Início: as abas, os links internos do Início, todos os anos em Emendas e em Pedidos,
+os 15 temas, as 13 áreas com "Valor pago" e "Parte do total", "Como foi calculado" e a tela de um
+vereador. Nenhum número cortado, nenhuma rolagem lateral. A tela de um caso de sinal foi vista só numa
+cópia local em modo privado (a cópia pública não tem sinais), em 360 px claro, e a cópia foi apagada.
+Não conferido: site no ar (nada foi publicado), leitor de tela, movimento a olho, 1440 px além de três
+fotos.
+
+**Custo.** As telas ficam mais altas: o Início em 360 px passou de 5.179 para 5.891 px (cerca de 14%).
+A pergunta do cartão some nos cartões com capa; a manchete faz o papel dela.
+
+**Ficou para o Ruan decidir.** 1) Publicar: nada foi enviado ao site; o ramo ainda não entrou no
+`main`. 2) "Parados na Câmara há mais de N dias: 0 pedidos" agora aparece em tamanho de cartaz,
+enquanto a nota do mesmo cartão diz que a situação de milhares de pedidos ainda está sendo conferida:
+pode voltar a ser frase. 3) Na tela de um caso de sinal, o valor observado fica em até 72 px embaixo
+do nome de uma empresa ou pessoa (cor do texto, sem vermelho): pode ficar menor só ali. 4) O título do
+grupo e a manchete têm os dois 22 px.
+
+**Ficou de fora.** Capa nas fichas de fornecedor e de parlamentar. Animar a troca de número. Os cards
+de Instagram continuam um protótipo à parte.
+
+**Onde está.** `CartaoCapa`, `NumeroCapa` e o tipo `Capa` em `front/src/componentes/cartoes.tsx`;
+`capaPadrao` e `BlocoPadrao` em `componentes/padrao.tsx`; `separarUnidade`, `partesPadrao` e
+`partesConcentracao` em `front/src/formato.ts`; estilos "Capa (D51)" em `front/src/estilo.css`;
+`--t-capa` em `tokens.css`. No Storybook: "Fundamentos/Regra", história 6, e as histórias de capa em
+"Cartões do Início" e "Padrões".
+
+---
+
 ## Em aberto
 
 - **Coleta incremental do PNCP.** Hoje cada execução busca de novo a compra e os termos de todos os

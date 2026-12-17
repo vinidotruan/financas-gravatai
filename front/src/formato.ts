@@ -166,6 +166,20 @@ export function fraseConcentracao(c: Concentracao): string | null {
   return `As 10 maiores empresas ficaram com ${pctDireto(ultimo.pct_top10, 1)} do que a prefeitura pagou a empresas em ${ultimo.ano}.`
 }
 
+/** As partes da frase de concentração, para a capa do bloco (D51): mesma regra de `fraseConcentracao`. */
+export function partesConcentracao(c: Concentracao): PartesPadrao | null {
+  const depois = 'do que a prefeitura pagou a empresas'
+  const d = c.destaque
+  if (d) {
+    return { manchete: `Em ${d.ano}, as 10 maiores empresas ficaram com`, valor: pctDireto(d.pct_top10, 1), depois,
+      outros: { min: pctDireto(d.min_outros, 1), max: pctDireto(d.max_outros, 1) } }
+  }
+  const completos = c.anos.filter((a) => a.ate === null)
+  const ultimo = completos[completos.length - 1]
+  if (!ultimo) return null
+  return { manchete: `Em ${ultimo.ano}, as 10 maiores empresas ficaram com`, valor: pctDireto(ultimo.pct_top10, 1), depois, outros: null }
+}
+
 /** Valor em milhões sem casas (R$ 633 mi), para caber em cima de uma coluna do gráfico. */
 export function brlMi(v: number): string {
   return `R$ ${inteiro.format(Math.round(v / 1e6))} mi`
@@ -191,7 +205,7 @@ export function frasePadrao(
 /** Separa o número do que vem em volta: "R$ 633,34 mi" vira prefixo "R$", número "633,34" e unidade "mi";
     "9,4%" vira número "9,4" e unidade "%". */
 export function separarUnidade(valor: string): { prefixo: string | null; numero: string; unidade: string | null } {
-  const m = /^(?:(R\$)\s)?(.*?\d)(?:\s?(mil|mi|bi|%))?$/.exec(valor)
+  const m = /^(?:(R\$)\s)?(.*?\d)(?:\s?(mil|mi|bi|%|dias?))?$/.exec(valor)
   return m ? { prefixo: m[1] ?? null, numero: m[2], unidade: m[3] ?? null } : { prefixo: null, numero: valor, unidade: null }
 }
 

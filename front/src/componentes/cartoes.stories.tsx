@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/preact-vite'
 import { brlCurto, num, pct } from '../formato'
-import { BarraProgresso, BarrasValor, CartaoPergunta } from './cartoes'
+import { BarraProgresso, BarrasValor, CartaoCapa } from './cartoes'
 
 const meta: Meta = { title: 'Cartões do Início' }
 export default meta
@@ -13,36 +13,48 @@ const EMPRESAS = [
   { chave: '5', nome: 'RGE Sul (energia)', valor: 16_880_000, href: '#' },
 ]
 
-export const PerguntaComBarras: StoryObj = {
-  name: 'Pergunta com barras',
+/* Os cartões do Início que respondem com um número usam a capa (D51): manchete, número, nota e a prova embaixo. */
+
+export const CapaComBarras: StoryObj = {
+  name: 'Capa com barras',
   render: () => (
-    <CartaoPergunta pergunta="Quem mais recebeu da prefeitura em 2025" href="#" rotuloLink="Ver todas">
-      <span class="valor-grande">{brlCurto(944_600_000)}</span>
-      <p class="apagado pequeno">pagos no ano a empresas, pessoas e outros órgãos. As cinco empresas que mais receberam:</p>
+    <CartaoCapa href="#" rotuloLink="Ver todas" capa={{
+      manchete: 'Em 2025, a prefeitura pagou',
+      valor: brlCurto(944_600_000),
+      nota: <><strong>R$ 512,30 mi</strong> deles a empresas. As cinco empresas que mais receberam somam <strong>22,8%</strong> disso:</>,
+    }}>
       <BarrasValor linhas={EMPRESAS} formato={brlCurto} />
-    </CartaoPergunta>
+    </CartaoCapa>
   ),
 }
 
-export const PerguntaComProgresso: StoryObj = {
-  name: 'Pergunta com progresso',
+export const CapaComProgresso: StoryObj = {
+  name: 'Capa com progresso',
   render: () => (
-    <CartaoPergunta pergunta="Quanto das emendas chegou à cidade" href="#" rotuloLink="Ver emendas">
-      <span class="valor-grande">{pct(5_545_122.5 / 10_373_122.5)}</span>
+    <CartaoCapa href="#" rotuloLink="Ver emendas" capa={{
+      manchete: 'Das emendas Pix indicadas para a cidade, já foi transferido',
+      valor: pct(5_545_122.5 / 10_373_122.5),
+      nota: <><strong>R$ 5,55 mi</strong> de <strong>R$ 10,37 mi</strong> indicados.</>,
+    }}>
       <BarraProgresso parte={5_545_122.5} todo={10_373_122.5} rotulo="53% transferido" />
-      <p class="apagado pequeno">R$ 5,55 mi transferidos de R$ 10,37 mi indicados.</p>
-    </CartaoPergunta>
+    </CartaoCapa>
   ),
 }
 
-export const PerguntaComNumeros: StoryObj = {
-  name: 'Pergunta com números',
+export const CapaComNome: StoryObj = {
+  name: 'Capa com nome no lugar do número',
   render: () => (
-    <CartaoPergunta pergunta="Partido que mais pediu obras e serviços">
-      <span class="valor-grande">PDT</span>
+    <CartaoCapa capa={{ manchete: 'Partido que mais pediu obras e serviços', valor: 'PDT' }}>
       <BarrasValor formato={num} linhas={[
         { chave: 'PDT', nome: 'PDT', valor: 3163 }, { chave: 'PSD', nome: 'PSD', valor: 2002 },
         { chave: 'PSB', nome: 'PSB', valor: 1462 }]} />
-    </CartaoPergunta>
+    </CartaoCapa>
+  ),
+}
+
+export const CapaSoComNumero: StoryObj = {
+  name: 'Capa só com o número',
+  render: () => (
+    <CartaoCapa capa={{ manchete: 'Todos os temas, em todos os anos', valor: num(41_872), unidade: 'pedidos', nota: 'de providência e indicações.' }} />
   ),
 }

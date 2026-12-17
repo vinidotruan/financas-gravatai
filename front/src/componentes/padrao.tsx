@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useRef } from 'preact/hooks'
-import { type PartesPadrao, separarUnidade } from '../formato'
-import { Cartao, Detalhe } from './cartoes'
+import type { PartesPadrao } from '../formato'
+import { type Capa, Cartao, CartaoCapa, Detalhe } from './cartoes'
 import { useLargura } from './largura'
 import { type ItemLegenda, Legenda } from './legenda'
 
@@ -150,29 +150,16 @@ export function ColunasAno(props: {
   )
 }
 
-/** Capa do bloco (teste de 17/12/2026): a resposta em tamanho de cartaz, como nos cards do Instagram.
-    A manchete é o começo da frase, o número é o dado e a nota fecha a frase. O gráfico continua embaixo. */
-export interface Capa {
-  manchete: string
-  numero: string
-  /** "R$": sai menor e em cinza, antes do número */
-  prefixo?: string | null
-  /** "mi", "%", "empresas": sai menor e em cinza, depois do número */
-  unidade?: string | null
-  nota?: ComponentChildren
-}
-
-/** Monta a capa a partir das partes da frase do padrão (`partesPadrao`). */
+/** Monta a capa de um bloco de padrão (D51) a partir das partes da frase (`partesPadrao`). */
 export function capaPadrao(p: PartesPadrao | null): Capa | undefined {
   if (!p) return undefined
-  const { prefixo, numero, unidade } = separarUnidade(p.valor)
   const nota = p.depois || p.outros ? (
     <>
       {p.depois && `${p.depois}. `}
       {p.outros && <>Nos outros anos completos, entre <strong>{p.outros.min}</strong> e <strong>{p.outros.max}</strong>.</>}
     </>
   ) : undefined
-  return { manchete: p.manchete, prefixo, numero, unidade, nota }
+  return { manchete: p.manchete, valor: p.valor, nota }
 }
 
 export function BlocoPadrao(props: {
@@ -180,28 +167,20 @@ export function BlocoPadrao(props: {
   mudou: string
   children: ComponentChildren
   metodo: ComponentChildren
-  /** Seletor ou filtro que muda só este bloco; fica logo abaixo da pergunta. */
+  /** Seletor ou filtro que muda só este bloco; fica logo abaixo do título. */
   controles?: ComponentChildren
   href?: string
   rotuloLink?: string
-  /** Com capa, a manchete ocupa o lugar da pergunta e o número grande o lugar da frase. */
+  /** Com capa (D51), a manchete ocupa o lugar da pergunta e o número o lugar da frase.
+      Sem capa fica a pergunta com a frase: é o caso em que não há um número a destacar. */
   capa?: Capa
 }) {
-  const c = props.capa
-  if (c) {
-    // o número ocupa a largura do cartão sem quebrar: o tamanho sai do número de letras (prefixo e unidade contam menos)
-    const menor = (t?: string | null) => (t ? 0.5 + t.length * 0.45 : 0)
-    const letras = c.numero.length + menor(c.prefixo) + menor(c.unidade)
+  if (props.capa) {
     return (
-      <Cartao titulo={c.manchete} controles={props.controles} classe="padrao capa" href={props.href} rotuloLink={props.rotuloLink}>
-        <p class="capa-numero" style={{ '--letras': String(letras) }}>
-          {c.prefixo && <><span class="capa-unidade">{c.prefixo}</span> </>}
-          {c.numero}{c.unidade && <> <span class="capa-unidade">{c.unidade}</span></>}
-        </p>
-        {c.nota && <p class="capa-nota">{c.nota}</p>}
-        <div class="capa-prova">{props.children}</div>
-        <Detalhe resumo="Como foi calculado">{props.metodo}</Detalhe>
-      </Cartao>
+      <CartaoCapa capa={props.capa} controles={props.controles} classe="padrao" metodo={props.metodo}
+        href={props.href} rotuloLink={props.rotuloLink}>
+        {props.children}
+      </CartaoCapa>
     )
   }
   return (

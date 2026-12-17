@@ -1,10 +1,10 @@
 import { useState } from 'preact/hooks'
 import { Cartao, Numeros } from '../componentes/cartoes'
 import { useCarregar } from '../componentes/carregar'
-import { BlocoPadrao, ColunasAno } from '../componentes/padrao'
+import { BlocoPadrao, capaPadrao, ColunasAno } from '../componentes/padrao'
 import { Carregado, ChipCargo, Fontes, Foto, ListaSinais, Rodape, Topo } from '../componentes/pecas'
 import { dados } from '../dados'
-import { brl, brlCurto, data, documento, fraseConcentracao, linkPncp, num, pct, pctDireto, VAZIO } from '../formato'
+import { brl, brlCurto, data, documento, fraseConcentracao, linkPncp, num, partesConcentracao, pct, pctDireto, VAZIO } from '../formato'
 import { link } from '../rotas'
 import type { Fornecedor } from '../tipos'
 
@@ -22,6 +22,7 @@ function BlocoConcentracao() {
   const pontos = c.anos.map((a) => ({ ano: a.ano, valor: a.pct_top10, parcial: a.ate ? `até ${data(a.ate).slice(0, 5)}` : null }))
   return (
     <BlocoPadrao pergunta="O dinheiro pago a empresas está concentrado em poucas?" mudou={frase}
+      capa={capaPadrao(partesConcentracao(c))}
       metodo={<>
         <p>Soma do que a prefeitura pagou a cada credor em cada ano, pelos dados do TCE-RS, só da prefeitura. Ficam de fora pessoa física, órgãos públicos e bancos (repasses).</p>
         <p>O ano hachurado ainda não fechou na fonte e por isso não entra na frase nem na mediana.</p>

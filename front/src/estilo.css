@@ -102,7 +102,8 @@ body::before {
 .abas svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- Cartão (D50) ----------
-   Ordem fixa: título, controles, resposta, gráfico ou lista, nota, método, link. */
+   Ordem fixa: título, controles, resposta, gráfico ou lista, nota, método, link.
+   Com capa (D51): manchete, número, nota, fio, controles e gráfico, método, link. */
 .cartao {
   background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio-m);
   padding: var(--e-4); display: grid; gap: var(--e-2); min-width: 0;
@@ -112,7 +113,8 @@ body::before {
 .titulo-cartao { font-family: var(--f-titulo); font-size: var(--t-sub); font-weight: 600; line-height: 1.25; color: var(--texto); }
 .titulo-cartao .linha-topo { align-items: center; }
 .controles { display: grid; gap: var(--e-2); }
-.cartao > .colunas-ano, .cartao > .barras-valor, .cartao > .numeros, .cartao > .medidor-caixa { margin-top: var(--e-1); }
+.cartao > .colunas-ano, .cartao > .barras-valor, .cartao > .numeros, .cartao > .medidor-caixa,
+.capa-prova > .colunas-ano:not(:first-child), .capa-prova > .barras-valor:not(:first-child), .capa-prova > .medidor-caixa:not(:first-child) { margin-top: var(--e-1); }
 .ver { font-size: var(--t-apoio); font-weight: 600; justify-self: start; }
 .cartao p { max-width: 65ch; }
 /* blocos iguais dentro do mesmo cartão (os planos de ação de uma emenda) */
@@ -158,7 +160,6 @@ a.chip { text-decoration: none; color: var(--texto); box-shadow: inset 0 0 0 1px
 /* valor de lista com o que ele é logo embaixo ("indicados", "contratados") */
 .valor-rotulado { display: grid; justify-items: end; flex-shrink: 0; }
 .valor-rotulado .rotulo-valor { font-size: var(--t-mini); color: var(--apagado); line-height: 1.2; }
-.valor-grande { font-family: var(--f-titulo); font-variant-numeric: tabular-nums; font-weight: 700; font-size: var(--t-numero); line-height: 1.1; letter-spacing: -0.02em; color: var(--texto); }
 
 /* Números lado a lado, dentro de um cartão: nome em cima, valor, nota embaixo */
 .numeros { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-3) var(--e-4); }
@@ -354,9 +355,12 @@ select.seletor {
 .colunas-ano .neg { font-weight: 700; fill: var(--texto); }
 .colunas-ano .ref { stroke: var(--texto); stroke-width: 1.25; stroke-dasharray: 5 4; opacity: 0.7; }
 
-/* Capa do bloco (teste): manchete, número de cartaz e nota; o gráfico fica embaixo, depois de um fio.
-   O número cabe sempre numa linha: o tamanho sai da largura do cartão dividida pelo número de letras. */
-.cartao.capa { container-type: inline-size; padding-top: var(--e-5); gap: var(--e-3); }
+/* Capa (D51): todo cartão que responde com um número abre com manchete, número e nota; o gráfico ou a
+   lista ficam embaixo, depois de um fio. O número cabe sempre numa linha: o tamanho sai da largura da
+   caixa dividida pelo número de letras. */
+.cartao.capa { padding-top: var(--e-5); gap: var(--e-3); }
+/* a caixa que mede: o número encolhe pela largura dela, em qualquer cartão em que estiver */
+.capa-medida { container-type: inline-size; min-width: 0; }
 .capa .titulo-cartao { font-size: var(--t-titulo); font-weight: 700; line-height: 1.14; letter-spacing: -0.015em; text-wrap: balance; max-width: 24ch; }
 .capa-numero {
   font-family: var(--f-titulo); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;
@@ -366,7 +370,9 @@ select.seletor {
 .capa-unidade { font-size: 0.42em; font-weight: 700; letter-spacing: -0.01em; color: var(--apagado); }
 .capa-nota { font-size: var(--t-texto); color: var(--apagado); text-wrap: pretty; }
 .capa-nota strong { color: var(--texto); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.capa-prova { border-top: 1px solid var(--linha); padding-top: var(--e-3); margin-top: var(--e-1); min-width: 0; }
+/* a prova guarda o mesmo espaço entre as partes que o cartão; os controles do cartão ficam aqui, junto do gráfico que eles mudam */
+.capa-prova { border-top: 1px solid var(--linha); padding-top: var(--e-3); margin-top: var(--e-1); display: grid; gap: var(--e-2); }
+.capa-prova > * { min-width: 0; }
 
 /* Método que abre e fecha: a altura anima pela grade (0fr para 1fr), sem medir o conteúdo */
 .detalhe { display: grid; min-width: 0; }

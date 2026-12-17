@@ -27,8 +27,7 @@
   --t-texto: 15px;    /* texto corrido e listas */
   --t-sub: 17px;      /* subtítulos e valores de cartão */
   --t-titulo: 22px;   /* título da tela */
-  --t-numero: 32px;   /* o número principal da tela */
-  --t-capa: 72px;     /* teto do número da capa de um bloco; em tela estreita ele encolhe para caber */
+  --t-capa: 72px;     /* teto do número principal de um cartão (D51); em tela estreita ele encolhe para caber */
 
   /* espaços: múltiplos de 4. Ajustes finos de 2 a 7 px dentro de chips e legendas ficam no componente */
   --e-1: 4px;
