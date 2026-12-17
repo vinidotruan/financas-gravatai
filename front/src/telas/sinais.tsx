@@ -28,17 +28,25 @@ function CartaoRegra({ r }: { r: Regra }) {
   )
 }
 
+/** A frase do vazio só fala em "área" quando há uma área escolhida no filtro. */
+function vazio(publico: boolean, area: string): string {
+  if (area === 'todas') return publico ? 'Nenhum sinal revisado ainda.' : 'Nenhum sinal por enquanto.'
+  return publico ? 'Nenhum sinal revisado nesta área ainda.' : 'Nenhum sinal nesta área por enquanto.'
+}
+
 export function TelaSinais() {
   const regras = useCarregar(() => dados.regras(), [])
   const fontes = useCarregar(() => dados.fontes(), [])
   const [area, setArea] = useState('todas')
   const publico = fontes.dados?.modo === 'publico'
+  // site público sem nenhum sinal revisado: em vez de filtros que não filtram nada, a tela explica o método
+  const nenhum = publico && !!regras.dados && regras.dados.every((r) => r.ativos === 0)
 
   return (
     <>
       <Topo titulo="Sinais pra olhar" sub={`Pontos de atenção nos dados públicos de ${fontes.dados?.ente.nome ?? "da cidade"}`} />
       <main class="conteudo">
-        {publico && (
+        {publico && !nenhum && (
           <p class="aviso info">
             Aparecem aqui só os sinais que já foram revisados e confirmados. Cada um traz o que pode explicá-lo
             sem irregularidade.
@@ -52,18 +60,28 @@ export function TelaSinais() {
             const sem = filtradas.filter((r) => r.ativos === 0)
             return (
               <>
-                <div class="filtros" role="group" aria-label="Filtrar por área">
-                  {['todas', ...areas].map((a) => (
-                    <button key={a} type="button" class="filtro" aria-pressed={area === a} onClick={() => setArea(a)}>
-                      {a === 'todas' ? 'Todos' : AREA[a] ?? a}
-                    </button>
-                  ))}
-                </div>
-                {com.length ? com.map((r) => <CartaoRegra key={r.id} r={r} />)
-                  : <p class="vazio">{publico ? 'Nenhum sinal revisado nesta área ainda.' : 'Nenhum sinal nesta área por enquanto.'}</p>}
+                {nenhum ? (
+                  <p class="aviso info">
+                    Ainda não há sinal revisado para mostrar. O painel calcula os sinais a cada coleta, e cada um só
+                    aparece aqui depois de uma revisão humana. Abaixo, as {num(lista.length)} regras que ele aplica,
+                    com o que cada uma procura e o que pode explicá-la.
+                  </p>
+                ) : (
+                  <>
+                    <div class="filtros" role="group" aria-label="Filtrar por área">
+                      {['todas', ...areas].map((a) => (
+                        <button key={a} type="button" class="filtro" aria-pressed={area === a} onClick={() => setArea(a)}>
+                          {a === 'todas' ? 'Todos' : AREA[a] ?? a}
+                        </button>
+                      ))}
+                    </div>
+                    {com.length ? com.map((r) => <CartaoRegra key={r.id} r={r} />)
+                      : <p class="vazio">{vazio(publico, area)}</p>}
+                  </>
+                )}
                 {sem.length > 0 && (
                   <section class="secao">
-                    <span class="rotulo">{publico ? 'Regras sem sinal revisado' : 'Sem casos hoje'}</span>
+                    <span class="rotulo">{nenhum ? 'O que o painel olha' : publico ? 'Regras sem sinal revisado' : 'Sem casos hoje'}</span>
                     <ul class="lista">
                       {sem.map((r) => (
                         <li key={r.id}>
