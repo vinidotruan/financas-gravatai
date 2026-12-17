@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks'
 import { useCarregar } from '../componentes/carregar'
+import { BlocoPadrao, ColunasAno, type PontoAno } from '../componentes/padrao'
 import { Carregado, ChipCargo, Fontes, Foto, Rodape, Topo } from '../componentes/pecas'
 import { type Linha, Ranking } from '../componentes/ranking'
 import { dados } from '../dados'
@@ -23,6 +24,35 @@ function somar<T extends { ano: number; tema: string; pedidos: number }>(
     acc.set(k, atual)
   }
   return [...acc.values()].sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome))
+}
+
+function BlocoPedidosAno({ p, tema, ano }: { p: Pedidos; tema?: string; ano: Ano }) {
+  const pontos: PontoAno[] = p.cobertura.map((c) => ({
+    ano: c.ano,
+    valor: p.por_tema.filter((l) => l.ano === c.ano && (!tema || l.tema === tema)).reduce((s, l) => s + l.pedidos, 0),
+    parcial: c.parcial === 'corrente' ? `até ${data(c.ate).slice(0, 5)}` : null,
+  }))
+  if (!pontos.some((x) => x.valor > 0)) return null
+  const completos = pontos.filter((x) => !x.parcial)
+  let frase = 'Ainda não há dois anos completos para comparar.'
+  if (completos.length >= 2) {
+    const mais = completos.reduce((a, b) => (b.valor > a.valor ? b : a))
+    const menos = completos.reduce((a, b) => (b.valor < a.valor ? b : a))
+    frase = mais.valor === menos.valor
+      ? `Os anos completos tiveram o mesmo número de pedidos: ${num(mais.valor)} por ano.`
+      : `Entre os anos completos, ${mais.ano} teve mais pedidos (${num(mais.valor)}) e ${menos.ano} teve menos (${num(menos.valor)}).`
+  }
+  return (
+    <BlocoPadrao pergunta={tema ? `Os pedidos de ${tema} aumentaram?` : 'Os pedidos aumentaram?'} mudou={frase}
+      metodo={<>
+        <p>Contam os pedidos de providência e as indicações, pelo ano da proposição na Câmara.</p>
+        <p>A numeração dos pedidos continua de um ano para o outro dentro da mesma legislatura, então um número alto no começo do ano não é falta de dado.</p>
+        <p>O ano hachurado ainda não fechou e por isso não entra na frase.</p>
+        <p>Um pedido feito não diz se a prefeitura atendeu.</p>
+      </>}>
+      <ColunasAno pontos={pontos} formato={num} rotuloValor="Pedidos" destaque={ano === 'todos' ? undefined : ano} />
+    </BlocoPadrao>
+  )
 }
 
 function FiltroAno({ anos, ano, mudar }: { anos: number[]; ano: Ano; mudar: (a: Ano) => void }) {
@@ -77,6 +107,8 @@ export function TelaPedidos({ tema }: { tema?: string }) {
                   <span class="valor-grande">{num(total)}</span>
                   <span class="apagado pequeno">pedidos de providência e indicações</span>
                 </div>
+
+                <BlocoPedidosAno p={p} tema={tema} ano={ano} />
 
                 <section class="secao">
                   <span class="rotulo">Quem mais pediu</span>
