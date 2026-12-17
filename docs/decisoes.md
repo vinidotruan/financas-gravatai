@@ -907,7 +907,7 @@ do declarado. O andamento bimestre a bimestre dentro do ano.
 pacote público, `slf/pacote.py`); `Consulta._minimos` em `slf/consultas.py`, no campo `contas.minimos`;
 `Minimos` em `front/src/telas/contas.tsx`; testes em `tests/test_pipeline.py` e `tests/test_api.py`.
 
-### D50 · Regra única das telas: cartão, gráfico, cor, lista e espaço · 17/12/2026 · em aberto (proposta: vale no código local, aguarda o ok do Ruan para publicar)
+### D50 · Regra única das telas: cartão, gráfico, cor, lista e espaço · 17/12/2026 · vale (publicada em 17/12/2026 com o ok do Ruan; os pontos de "Ficou para o Ruan decidir" seguem abertos)
 
 **Problema.** O Ruan olhou o site e disse que faltava coesão ("parece que o projeto não tem coesão de
 frontend") e que faltava sentido nas cores ("falta semântica nas cores"; "utilize estudos, não achismos,
@@ -1035,7 +1035,7 @@ comparar." e "Sem contrato no PNCP.").
 
 **Ficou para o Ruan decidir.** 1) A pizza de Emendas por área (D36, que ele preferiu) virou barras: se
 ele quiser a pizza de volta, a D36 volta a valer nesse ponto. 2) O número grande perdeu a cor de destaque
-da D39. 3) Publicar: nada foi enviado ao site.
+da D39. A publicação foi aprovada pelo Ruan em 17/12/2026 ("Pode pushar").
 
 **Ficou de fora.** Medir a leitura com pessoas. Animar a troca de número. Ler os artigos completos.
 
@@ -1076,7 +1076,7 @@ da D39. 3) Publicar: nada foi enviado ao site.
 
 ---
 
-### D51 · Capa do cartão: manchete, número de cartaz e a prova embaixo · 17/12/2026 · em aberto (proposta: vale no código local, no ramo `teste-capa-inicio`, aguarda o ok do Ruan para publicar)
+### D51 · Capa do cartão: manchete, número de cartaz e a prova embaixo · 17/12/2026 · vale (publicada em 17/12/2026 com o ok do Ruan; os pontos de "Ficou para o Ruan decidir" seguem abertos)
 
 **Problema.** Os cards para Instagram (protótipo em `scripts/cards.py`) dizem uma coisa só, com uma
 manchete e um número enorme. O Ruan perguntou: "E se mudássemos a estética do site pra isso? Ao invés
@@ -1126,14 +1126,14 @@ toques a partir do Início: as abas, os links internos do Início, todos os anos
 os 15 temas, as 13 áreas com "Valor pago" e "Parte do total", "Como foi calculado" e a tela de um
 vereador. Nenhum número cortado, nenhuma rolagem lateral. A tela de um caso de sinal foi vista só numa
 cópia local em modo privado (a cópia pública não tem sinais), em 360 px claro, e a cópia foi apagada.
-Não conferido: site no ar (nada foi publicado), leitor de tela, movimento a olho, 1440 px além de três
-fotos.
+Não conferido na cópia local: leitor de tela, movimento a olho, 1440 px além de três fotos. O site no
+ar é conferido depois da publicação, pelo mesmo caminho de toques.
 
 **Custo.** As telas ficam mais altas: o Início em 360 px passou de 5.179 para 5.891 px (cerca de 14%).
 A pergunta do cartão some nos cartões com capa; a manchete faz o papel dela.
 
-**Ficou para o Ruan decidir.** 1) Publicar: nada foi enviado ao site; o ramo ainda não entrou no
-`main`. 2) "Parados na Câmara há mais de N dias: 0 pedidos" agora aparece em tamanho de cartaz,
+**Ficou para o Ruan decidir.** 1) A publicação foi aprovada pelo Ruan em 17/12/2026 ("Pode
+pushar"). 2) "Parados na Câmara há mais de N dias: 0 pedidos" agora aparece em tamanho de cartaz,
 enquanto a nota do mesmo cartão diz que a situação de milhares de pedidos ainda está sendo conferida:
 pode voltar a ser frase. 3) Na tela de um caso de sinal, o valor observado fica em até 72 px embaixo
 do nome de uma empresa ou pessoa (cor do texto, sem vermelho): pode ficar menor só ali. 4) O título do
