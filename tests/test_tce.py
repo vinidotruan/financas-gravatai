@@ -160,3 +160,16 @@ def test_resposta_que_nao_e_zip_derruba_so_a_coleta_do_tce(api_falsa, monkeypatc
     monkeypatch.setattr(slf.http.Cliente, "get_bytes", html_em_2025)
     assert cli.coletar(["tce"]) == ["tce"]
     assert ultima_coleta_boa("tce") == boa
+
+
+def test_pago_por_area_fecha_com_o_mes_e_junta_as_grafias(banco):
+    # a soma das áreas é o total pago do ano; "EDUCACAO" (até 2024) e "Educação" (desde 2025) são a mesma área
+    assert _um("""select count(*) from (select orgao, ano, sum(pago) as t from core.despesa_funcao group by 1, 2) f
+                  join (select orgao, ano, sum(pago) as t from core.despesa_mes group by 1, 2) m using (orgao, ano)
+                  where round(f.t, 2) <> round(m.t, 2)""") == (0,)
+    assert _um("select count(*) from core.despesa_funcao") == _um(
+        "select count(*) from (select distinct orgao, ano, funcao from core.despesa_funcao)")
+    assert _um("select pago from core.despesa_funcao where orgao = 58700 and ano = 2024 and funcao = 'Educação'") == (
+        10000,)
+    assert _um("select pago from core.despesa_funcao where orgao = 58700 and ano = 2025 and funcao = 'Educação'") == (
+        200000,)

@@ -257,6 +257,28 @@ group by d.orgao, d.ano, d.ni;
 create or replace table core.despesa_mes as
 select orgao, ano, mes, round(sum(valor), 2) as pago from core.despesa group by orgao, ano, mes;
 
+-- Pago por área (a função do orçamento: Educação, Saúde...), por órgão e ano (D48). Mesmo recorte do
+-- core.despesa (pagamento no ano da data, lido do arquivo daquele ano): a soma das áreas fecha com o
+-- core.despesa_mes. O TCE-RS escreve a função em maiúsculas sem acento até 2024 e com acento desde 2025;
+-- o nome mostrado é o oficial da Portaria MOG 42/1999, casado sem acento e sem caixa.
+create or replace table core.despesa_funcao as
+with oficial(nome) as (values
+  ('Legislativa'), ('Judiciária'), ('Essencial à Justiça'), ('Administração'), ('Defesa Nacional'),
+  ('Segurança Pública'), ('Relações Exteriores'), ('Assistência Social'), ('Previdência Social'), ('Saúde'),
+  ('Trabalho'), ('Educação'), ('Cultura'), ('Direitos da Cidadania'), ('Urbanismo'), ('Habitação'),
+  ('Saneamento'), ('Gestão Ambiental'), ('Ciência e Tecnologia'), ('Agricultura'), ('Organização Agrária'),
+  ('Indústria'), ('Comércio e Serviços'), ('Comunicações'), ('Energia'), ('Transporte'),
+  ('Desporto e Lazer'), ('Encargos Especiais')),
+pagos as (
+  select try_cast(t.orgao_codigo as integer) as orgao, year(d(t.dt_operacao)) as ano,
+         trim(coalesce(t.ds_funcao, '')) as bruto, n(t.vl_pagamento) as valor
+  from staging.tce_operacao t
+  where t.tipo_operacao = 'P' and left(t.dt_operacao, 4) = t.ano_arquivo)
+select p.orgao, p.ano, coalesce(o.nome, nullif(p.bruto, ''), 'Sem função') as funcao,
+       round(sum(p.valor), 2) as pago
+from pagos p left join oficial o on upper(strip_accents(o.nome)) = upper(strip_accents(p.bruto))
+group by 1, 2, 3;
+
 -- Fornecedor: quem tem contrato no PNCP e quem recebeu pagamento no TCE-RS (empresa), pelo documento.
 -- Pessoa física que só aparece no TCE-RS (diária, aluguel, honorário) não vira fornecedor (D44).
 -- id curto pra links e nomes de arquivo: o CPF de pessoa física nunca vai pra URL nem pro nome do JSON.

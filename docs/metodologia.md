@@ -199,6 +199,25 @@ filter (where d.mes = 12) / sum(d.valor) from core.despesa d join core.credor_an
 and c.ano = d.ano and c.ni = d.ni where d.orgao = <prefeitura> and not c.pessoa_fisica and not c.repasse
 and c.pago > 0 group by d.ano`.
 
+### O gasto da prefeitura por área (D48)
+
+Abre a aba Contas e tem um cartão no Início. A área é a função orçamentária que a prefeitura informa
+ao TCE-RS em cada pagamento (`ds_funcao`), casada com a lista oficial da Portaria MOG 42/1999, porque o
+TCE-RS mudou a grafia em 2025. Entra tudo o que a prefeitura pagou (a empresas, pessoas e outros
+órgãos), no ano da data do pagamento, com estorno em sinal negativo. A tabela é `core.despesa_funcao`.
+
+- **Parte do total.** O pago na área dividido por tudo o que a prefeitura pagou no mesmo ano.
+- **Destaque.** No valor, o ano completo a 1,5 vez ou mais da mediana dos outros; na parte do total, a
+  3 pontos ou mais. O ano parcial fica hachurado e fora da frase.
+- **Outras áreas.** Área que não chega a 1% do total em nenhum ano completo entra somada numa linha só.
+- **Só a prefeitura.** Hospital Centenário, SEMAE e Câmara têm contas próprias e não entram; por isso
+  o total é menor que a despesa paga do SICONFI, que é a conta consolidada do município.
+
+Os valores são os de cada ano, sem correção pela inflação, e a tela não diz por que um ano mudou. Para
+refazer: `select ano, funcao, pago, 100 * pago / sum(pago) over (partition by ano) from
+core.despesa_funcao where orgao = <prefeitura>`. Não há gasto por bairro: nenhuma fonte coletada
+classifica pagamento ou contrato por bairro.
+
 ## Limites conhecidos
 
 - As fontes atrasam e corrigem dados; o painel mostra a data da última coleta boa de cada uma.

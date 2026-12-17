@@ -200,6 +200,20 @@ function Folha({ f }: { f: Inicio['folha'] }) {
   )
 }
 
+/** As maiores áreas do último ano completo (D48). A comparação ano a ano fica na aba Contas. */
+function Areas({ a }: { a: Inicio['areas'] }) {
+  if (!a || !a.itens.length) return null
+  const parte = new Map(a.itens.map((i) => [i.funcao, i.pct]))
+  return (
+    <CartaoPergunta pergunta={`Para que áreas foi o dinheiro da prefeitura em ${a.ano}`} href={link.contas()}
+      rotuloLink="Comparar as áreas ano a ano">
+      <BarrasValor formato={brlCurto}
+        linhas={a.itens.map((i) => ({ chave: i.funcao, nome: `${i.funcao} · ${pctDireto(parte.get(i.funcao), 1)}`, valor: i.pago }))} />
+      <p class="apagado pequeno">As {a.itens.length} maiores áreas de {brlCurto(a.total)} pagos no ano. Fonte: TCE-RS.</p>
+    </CartaoPergunta>
+  )
+}
+
 export function TelaInicio() {
   const inicio = useCarregar(() => dados.inicio(), [])
   const fontes = useCarregar(() => dados.fontes(), [])
@@ -214,6 +228,7 @@ export function TelaInicio() {
           {(i) => (
             <>
               <PadroesPagamentos r={i.recebeu} />
+              <Areas a={i.areas} />
               <QuemMaisRecebeu r={i.recebeu} />
               <Emendas e={i.emendas} />
               <Parados p={i.parados} />

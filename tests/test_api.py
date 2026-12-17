@@ -564,3 +564,42 @@ def test_destaque_serie_em_vezes():
     assert _destaque_serie(_serie(360.0, 361.0, 200.0), 1.5, relativo=True)[1]["ano"] == 2022
     # valor zero não divide: fica sem destaque em vez de quebrar
     assert _destaque_serie(_serie(0.0, 0.0, 0.0), 1.5, relativo=True) == (0.0, None)
+
+
+# ===== Pago por área (função do orçamento) por ano (D48) =====
+
+def test_contas_areas_por_ano(cliente):
+    a = cliente.get("/api/contas").json()["areas"]
+    assert a["ano"] == 2025
+    assert a["anos"] == [{"ano": 2024, "total": 1009999, "ate": None}, {"ano": 2025, "total": 1928000, "ate": None},
+                         {"ano": 2026, "total": 100000, "ate": "2026-02-20"}]
+    # da maior para a menor em 2025; a Educação de 2025 é 250 mil menos o estorno de 50 mil
+    # a Saúde não chega a 1% do total em nenhum ano completo: entra somada em "Outras áreas", por último;
+    # a Educação fica abaixo de 1% em 2024 e acima em 2025, e por isso tem nome
+    assert [x["funcao"] for x in a["areas"]] == ["Administração", "Educação", "Outras áreas"]
+    assert a["outras"] == ["Saúde"]
+    educacao = a["areas"][1]
+    assert educacao["anos"] == [{"ano": 2024, "pago": 10000, "pct": 1.0}, {"ano": 2025, "pago": 200000, "pct": 10.4},
+                                {"ano": 2026, "pago": 30000, "pct": 30.0}]
+    # área sem pagamento num ano entra com zero, para o gráfico ter todos os anos
+    assert a["areas"][2]["anos"][0] == {"ano": 2024, "pago": 0, "pct": 0.0}
+    # dois anos completos: sem mediana nem destaque
+    vazio = {"mediana": None, "destaque": None}
+    assert (educacao["valor"], educacao["parte"]) == (vazio, vazio)
+    # em cada ano as áreas somam o total pago
+    for i, ano in enumerate(a["anos"]):
+        assert round(sum(x["anos"][i]["pago"] for x in a["areas"]), 2) == ano["total"]
+
+
+def test_inicio_resumo_das_areas(cliente):
+    a = cliente.get("/api/inicio").json()["areas"]
+    assert (a["ano"], a["total"]) == (2025, 1928000)
+    # só área com nome: "Outras áreas" não entra no resumo
+    assert a["itens"] == [{"funcao": "Administração", "pago": 1723000, "pct": 89.4},
+                          {"funcao": "Educação", "pago": 200000, "pct": 10.4}]
+
+
+def test_areas_no_publico(cliente, publico):
+    assert [x["funcao"] for x in cliente.get("/api/contas").json()["areas"]["areas"]] == [
+        "Administração", "Educação", "Outras áreas"]
+    assert cliente.get("/api/inicio").json()["areas"]["ano"] == 2025

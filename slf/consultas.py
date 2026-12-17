@@ -28,6 +28,8 @@ PUBLICOS = ("confirmado", "encaminhado")
 STATUS = ("novo", "em análise", "descartado", "confirmado", "encaminhado")
 SEVERIDADE = {"alto": 0, "atencao": 1, "baixo": 2}
 DIAS_PARADO = 60  # pedido parado: na Câmara (comissão, pauta) há mais disso (D44)
+PISO_AREA = 1.0  # por cento do total pago no ano para a área aparecer com nome (D48)
+OUTRAS_AREAS = "Outras áreas"
 LINKS = {
     "transferegov": "https://api.transferegov.gestao.gov.br/transferenciasespeciais/",
     "siconfi": "https://apidatalake.tesouro.gov.br/docs/siconfi/",
@@ -294,13 +296,72 @@ class Consulta:
                 "dezembro": serie("pct_dezembro", 3),
                 "semestre1": serie("pct_semestre1", 3)}
 
-    def inicio(self) -> dict:
-        """A aba Início (D44): quem mais recebeu da prefeitura, quanto das emendas chegou, pedidos parados
-        na Câmara, partidos e bairros que mais pedem e a folha perto do limite. Tudo com a data do dado."""
+    def _prefeitura(self) -> int:
         from .config import ente
 
         tce = ente().get("tce_rs") or {}
-        prefeitura = int(tce.get("prefeitura") or (tce.get("orgaos") or [{"codigo": 0}])[0]["codigo"])
+        return int(tce.get("prefeitura") or (tce.get("orgaos") or [{"codigo": 0}])[0]["codigo"])
+
+    def _areas(self, prefeitura: int) -> dict | None:
+        """Quanto a prefeitura pagou em cada área (a função do orçamento: Educação, Saúde...) por ano, em
+        reais e como parte do total pago no ano (D48). Cada área leva a régua do destaque (D47) nas duas
+        medidas: 1,5 vez no valor e 3 pontos na parte. Área que não chega a `PISO_AREA` por cento do total
+        em nenhum ano completo entra somada em "Outras áreas", por último, e seu nome vai em `outras`: em
+        valor pequeno a régua do destaque só mede ruído. As demais vêm da maior para a menor no último ano
+        completo. None sem pagamento com função."""
+        linhas = self._q("select ano, funcao, pago from core.despesa_funcao where orgao = ? order by ano, funcao",
+                         [prefeitura])
+        if not linhas:
+            return None
+        completos = {r["ano"] for r in self._q("select distinct ano from core.despesa_mes where orgao = ? and mes = 12",
+                                               [prefeitura])}
+        ultimos = {r["ano"]: r["d"] for r in self._q(
+            "select ano, max(data) as d from core.despesa where orgao = ? group by ano", [prefeitura])}
+        totais: dict[int, float] = {}
+        por_funcao: dict[str, dict[int, float]] = {}
+        for r in linhas:
+            totais[r["ano"]] = totais.get(r["ano"], 0.0) + r["pago"]
+            por_funcao.setdefault(r["funcao"], {})[r["ano"]] = r["pago"]
+        anos = [{"ano": a, "total": round(totais[a], 2), "ate": None if a in completos else ultimos.get(a)}
+                for a in sorted(totais)]
+        ano = max(completos & set(totais), default=None)
+        # sem ano completo, o piso olha os anos que existem
+        base = [a["ano"] for a in anos if a["ate"] is None] or [a["ano"] for a in anos]
+
+        def area(funcao: str, pagos: dict[int, float]) -> dict:
+            pontos = [{"ano": a["ano"], "pago": round(pagos.get(a["ano"], 0.0), 2),
+                       "pct": round(100 * pagos.get(a["ano"], 0.0) / a["total"], 1) if a["total"] > 0 else None}
+                      for a in anos]
+
+            def serie(campo: str, limiar: float, relativo: bool = False) -> dict:
+                mediana, destaque = _destaque_serie(
+                    [{"ano": p["ano"], "valor": p[campo], "ate": a["ate"]} for p, a in zip(pontos, anos, strict=True)],
+                    limiar, relativo)
+                return {"mediana": mediana, "destaque": destaque}
+
+            return {"funcao": funcao, "anos": pontos, "valor": serie("pago", 1.5, relativo=True),
+                    "parte": serie("pct", 3)}
+
+        areas, outras, soma_outras = [], [], {}
+        for funcao, pagos in por_funcao.items():
+            if not any(v > 0 for v in pagos.values()):
+                continue
+            if any(totais[a] > 0 and 100 * pagos.get(a, 0.0) / totais[a] >= PISO_AREA for a in base):
+                areas.append(area(funcao, pagos))
+                continue
+            outras.append(funcao)
+            for a, v in pagos.items():
+                soma_outras[a] = soma_outras.get(a, 0.0) + v
+        referencia = ano or anos[-1]["ano"]
+        areas.sort(key=lambda x: (-next(p["pago"] for p in x["anos"] if p["ano"] == referencia), x["funcao"]))
+        if outras:
+            areas.append(area(OUTRAS_AREAS, soma_outras))
+        return {"ano": ano, "anos": anos, "areas": areas, "outras": sorted(outras)}
+
+    def inicio(self) -> dict:
+        """A aba Início (D44): quem mais recebeu da prefeitura, quanto das emendas chegou, pedidos parados
+        na Câmara, partidos e bairros que mais pedem e a folha perto do limite. Tudo com a data do dado."""
+        prefeitura = self._prefeitura()
         referencia = self._q("select data from core.referencia")[0]["data"]
         ano = self._q("select max(ano) as ano from core.despesa_mes where orgao = ? and mes = 12",
                       [prefeitura])[0]["ano"]
@@ -322,6 +383,16 @@ class Consulta:
             }
             recebeu.update(self._concentracao(prefeitura, ano))
             recebeu["padroes"] = self._padroes_pagamentos(prefeitura)
+        # as cinco maiores áreas do último ano completo; o detalhe por ano mora em Contas (D48)
+        areas = self._areas(prefeitura)
+        resumo_areas = None
+        if areas and areas["ano"]:
+            do_ano = [{"funcao": x["funcao"], **next(p for p in x["anos"] if p["ano"] == areas["ano"])}
+                      for x in areas["areas"] if x["funcao"] != OUTRAS_AREAS]
+            resumo_areas = {"ano": areas["ano"],
+                            "total": next(a["total"] for a in areas["anos"] if a["ano"] == areas["ano"]),
+                            "itens": [{"funcao": x["funcao"], "pago": x["pago"], "pct": x["pct"]}
+                                      for x in do_ano[:5]]}
         emendas = self.emendas()
         parados = self._q(f"""select situacao, count(*) as pedidos from core.pedido
                               where situacao is not null
@@ -331,6 +402,7 @@ class Consulta:
         return sem_cpf({
             "data_referencia": referencia,
             "recebeu": recebeu,
+            "areas": resumo_areas,
             "emendas": {"indicado": sum(e["indicado"] for e in emendas),
                         "transferido": sum(e["transferido"] for e in emendas)},
             "parados": {"dias": DIAS_PARADO, "total": sum(p["pedidos"] for p in parados),
@@ -602,5 +674,6 @@ class Consulta:
         return sem_cpf({
             "limite_pessoal": self._q("select * from core.limite_pessoal order by exercicio desc, periodo desc"),
             "resultado_anual": self._q("select * from core.resultado_anual order by exercicio desc"),
-            "fontes": self._fontes(["siconfi"]),
+            "areas": self._areas(self._prefeitura()),
+            "fontes": self._fontes(["siconfi", "tce"]),
         })

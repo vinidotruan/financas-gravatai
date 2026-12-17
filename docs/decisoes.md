@@ -790,6 +790,68 @@ em `front/src/formato.ts`; testes em `tests/test_api.py`.
 
 ---
 
+### D48 · Gasto da prefeitura por área, ano a ano · 16/12/2026 · vale
+
+**Problema.** O Ruan pediu comparativos de gasto em educação, saúde e por bairro. O site só separava o
+pago por quem recebeu (empresa), nunca por finalidade.
+
+**Decisão.** Cada pagamento da prefeitura no TCE-RS já traz a função orçamentária (`ds_funcao`:
+Educação, Saúde, Urbanismo...). Ela vira a tabela `core.despesa_funcao` (órgão, ano, função, pago) e
+duas vistas:
+
+1. **Contas abre com "Para que áreas foi o dinheiro da prefeitura em {ano}"**: barras das áreas no
+   último ano completo, com o valor e a parte do total. Em 2025: Educação R$ 344,17 mi (36,4%),
+   Administração R$ 163,29 mi (17,3%), Saúde R$ 157,35 mi (16,7%), Encargos Especiais R$ 105,51 mi
+   (11,2%), de R$ 944,60 mi.
+2. **"Compare uma área ano a ano"**: um seletor de área e dois botões, "Valor pago" e "Parte do total",
+   sobre um bloco de padrão (D46). Exemplos de 16/12: em 2024, 29,6% do pago foi para Educação, contra
+   36,4% a 38,7% nos outros anos completos; em 2024 a prefeitura pagou R$ 151,02 mi em Saneamento,
+   contra R$ 23,94 mi a R$ 36,05 mi.
+
+O Início ganha um cartão com as cinco maiores áreas do último ano completo e o link para Contas.
+
+Regras:
+
+- **Uma grafia só.** O TCE-RS escreve a função em maiúsculas e sem acento até 2024 ("EDUCACAO") e com
+  acento desde 2025 ("Educação"). A tabela casa as duas pela lista oficial da Portaria MOG 42/1999;
+  nome fora da lista fica como veio, e pagamento sem função vira "Sem função".
+- **Fecha com o total.** Em cada ano, a soma das áreas é igual ao pago de `core.despesa_mes`, ao
+  centavo. Há teste que trava isso.
+- **Só a prefeitura.** Hospital Centenário (tudo em Saúde: R$ 186,8 mi em 2025), SEMAE e Câmara têm
+  contas próprias no TCE-RS e não entram. Por isso o total por área (R$ 944,60 mi em 2025) é menor que
+  a despesa paga do SICONFI na mesma tela (R$ 1,41 bi), que é a conta consolidada do município. A tela
+  diz isso nos dois quadros.
+- **Piso de 1%.** Área que não chega a 1% do total em nenhum ano completo entra somada em "Outras
+  áreas" (dez áreas em 16/12: Habitação, Indústria, Trabalho...). Sem o piso, a régua do destaque
+  apontava "anos fora do padrão" em séries de poucos mil reais.
+- **Mesma régua da D47.** Destaque a 1,5 vez da mediana dos outros anos completos no valor, e a 3
+  pontos na parte do total. Ano parcial hachurado, fora da frase. Sem correção pela inflação.
+- **A frase não aponta causa.** Em 2024 o total pago foi maior (R$ 1,17 bi) e quase toda área tem
+  destaque no valor; a parte do total é a vista que desconta isso.
+
+**Gasto por bairro não existe na fonte.** Nenhuma base coletada classifica pagamento ou contrato por
+bairro. Teste no texto: dos 690 contratos do PNCP, 82 citam o nome de um dos 24 bairros (R$ 80,4 mi de
+R$ 712,7 mi, cerca de 11%), e 18 das 186 metas de emenda citam um. Nomes como Centro, Rio Branco e
+Santos Dumont também são nome de rua. Um ranking de bairros por esse caminho mediria o que o texto
+cita, não onde o dinheiro foi gasto. O que existe por bairro são os pedidos dos vereadores (D44).
+
+**Conferência.** As áreas foram refeitas numa conta separada, direto do bruto (`staging.tce_operacao`,
+nome sem acento, ano pela data), e bateram ao centavo em Educação, Saúde, Saneamento, Cultura e
+Segurança Pública, em todos os anos. As 13 opções do seletor foram abertas nos dois botões, em 360 px,
+claro e escuro, sem rótulo sobreposto. O `slf conferir` passou na exportação pública.
+
+**Ficou de fora.** Os mínimos constitucionais (25% da receita de impostos em educação, 15% em saúde):
+estão no RREO Anexos 08 e 12 do SICONFI, que a coleta ainda não busca. Somar o Hospital Centenário à
+Saúde da prefeitura: pede conferir repasses entre os dois para não contar duas vezes. Valor por
+habitante e correção pela inflação.
+
+**Onde está.** `core.despesa_funcao` em `slf/core.sql` (e no pacote público, `slf/pacote.py`);
+`Consulta._areas` em `slf/consultas.py`, nos campos `contas.areas` e `inicio.areas`; `Areas` em
+`front/src/telas/contas.tsx` e em `front/src/telas/inicio.tsx`; testes em `tests/test_tce.py` e
+`tests/test_api.py`.
+
+---
+
 ## Em aberto
 
 - **Coleta incremental do PNCP.** Hoje cada execução busca de novo a compra e os termos de todos os

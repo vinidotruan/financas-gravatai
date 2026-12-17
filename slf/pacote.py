@@ -40,6 +40,7 @@ TABELAS: dict[str, str | None] = {
                              case when pessoa_fisica then '{PESSOA_FISICA}' else nome end as nome)
                            from core.credor_ano""",
     "core.despesa_mes": None,
+    "core.despesa_funcao": None,
     "core.contrato": f"""select * replace (
                            case when pessoa_fisica then '{PESSOA_FISICA}' else fornecedor_nome end as fornecedor_nome,
                            case when pessoa_fisica then null else fornecedor_ni end as fornecedor_ni,

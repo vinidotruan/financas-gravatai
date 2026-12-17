@@ -211,9 +211,33 @@ export interface ResultadoAnual {
   despesa_paga: number | null
 }
 
+/** Uma área (função orçamentária) do que a prefeitura pagou, ano a ano (D48). */
+export interface AreaGasto {
+  funcao: string
+  /** `pct` é a parte do total pago pela prefeitura no ano */
+  anos: { ano: number; pago: number; pct: number | null }[]
+  /** destaque pelo valor pago (1,5 vez a mediana dos outros anos completos) */
+  valor: SeriePadrao
+  /** destaque pela parte do total (3 pontos da mediana dos outros anos completos) */
+  parte: SeriePadrao
+}
+
+export interface AreasGasto {
+  /** último ano completo, o da ordem das áreas */
+  ano: number | null
+  /** `ate` só no ano parcial */
+  anos: { ano: number; total: number; ate: string | null }[]
+  /** as áreas com nome, da maior para a menor, e por último a soma "Outras áreas", se houver */
+  areas: AreaGasto[]
+  /** nomes das áreas somadas em "Outras áreas": menos de 1% do total em todo ano completo */
+  outras: string[]
+}
+
 export interface Contas {
   limite_pessoal: LimitePessoal[]
   resultado_anual: ResultadoAnual[]
+  /** null sem pagamento por área no TCE-RS */
+  areas: AreasGasto | null
   fontes: FonteRef[]
 }
 
@@ -308,6 +332,8 @@ export interface Inicio {
   partidos: { partido: string; pedidos: number }[]
   bairros: { id: number; nome: string; pedidos: number }[]
   folha: LimitePessoal | null
+  /** as maiores áreas do último ano completo (D48); null sem ano completo */
+  areas: { ano: number; total: number; itens: { funcao: string; pago: number; pct: number | null }[] } | null
   fontes: FonteRef[]
 }
 
