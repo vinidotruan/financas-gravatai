@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks'
 import { useCarregar } from '../componentes/carregar'
 import { CargosEmendas, PizzaAreas } from '../componentes/graficos'
+import { BlocoPadrao, ColunasAno, type PontoAno } from '../componentes/padrao'
 import { Carregado, ChipCargo, ChipsFonte, Fontes, ListaSinais, Rodape, Topo } from '../componentes/pecas'
 import { dados } from '../dados'
 import { brl, brlCurto, data, FONTE, num, pct, VAZIO } from '../formato'
@@ -9,6 +10,26 @@ import type { Emenda, Plano, Rastro } from '../tipos'
 
 function fracao(parte: number | null, todo: number): number {
   return parte == null || !todo ? 0 : Math.min(1, Math.max(0, parte / todo))
+}
+
+/** Indicado e transferido somados por ano de indicação, do mais antigo ao mais recente (D46). */
+function porAno(lista: Emenda[]): PontoAno[] {
+  const anos = new Map<number, PontoAno>()
+  for (const e of lista) {
+    const p = anos.get(e.ano) ?? { ano: e.ano, valor: 0, parte: 0 }
+    p.valor += e.indicado
+    p.parte = (p.parte ?? 0) + e.transferido
+    anos.set(e.ano, p)
+  }
+  return [...anos.values()].sort((x, y) => x.ano - y.ano)
+}
+
+/** A frase descreve quanto de cada ano já chegou; não compara anos entre si nem aponta causa. */
+function fraseChegou(pontos: PontoAno[]): string {
+  const [ultimo, anterior] = [...pontos].reverse()
+  const parte = (p: PontoAno) => pct(fracao(p.parte ?? 0, p.valor))
+  return `Das emendas indicadas em ${ultimo.ano}, ${parte(ultimo)} já foi transferido.`
+    + (anterior ? ` Das de ${anterior.ano}, ${parte(anterior)}.` : '')
 }
 
 function CartaoEmenda({ e }: { e: Emenda }) {
@@ -39,6 +60,7 @@ export function TelaEmendas() {
             const indicado = filtradas.reduce((s, e) => s + e.indicado, 0)
             const transferido = filtradas.reduce((s, e) => s + e.transferido, 0)
             const planos = filtradas.reduce((s, e) => s + e.planos, 0)
+            const pontos = ano === 'todos' ? porAno(lista) : []
             return (
               <>
                 <div class="filtros" role="group" aria-label="Filtrar por ano">
@@ -52,6 +74,15 @@ export function TelaEmendas() {
                   <span class="valor-grande">{brlCurto(indicado)}</span>
                   <span class="apagado pequeno">{brlCurto(transferido)} já transferidos, em {num(planos)} {planos === 1 ? 'plano' : 'planos'}</span>
                 </div>
+                {pontos.length > 0 && (
+                  <BlocoPadrao pergunta="Quanto das emendas de cada ano já chegou?" mudou={fraseChegou(pontos)}
+                    metodo={<>
+                      <p>O ano é o da indicação da emenda. A coluna inteira é o valor indicado; a parte preenchida é o transferido, a soma das ordens bancárias registradas no Transferegov.</p>
+                      <p>Emenda recente costuma ter menos transferido porque o repasse leva meses. Por isso a diferença entre os anos não mede atraso.</p>
+                    </>}>
+                    <ColunasAno pontos={pontos} formato={brlCurto} rotuloValor="Indicado" rotuloParte="transferido" />
+                  </BlocoPadrao>
+                )}
                 <section class="secao">
                   <span class="rotulo">Indicado por área</span>
                   <PizzaAreas emendas={filtradas} todas={lista} />
