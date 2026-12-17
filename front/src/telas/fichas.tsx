@@ -176,15 +176,35 @@ export function TelaFornecedor({ id }: { id: string }) {
   const ficha = useCarregar(() => dados.fornecedor(id), [id])
   return (
     <Carregado estado={ficha} oque="o fornecedor">
-      {(f) => (
+      {(f) => {
+        // "Contratado" (PNCP) e "Pago" (TCE-RS) têm fonte e período diferentes: cada número diz de onde vem e
+        // desde quando, para o pago maior que o contratado não ser lido como pagamento a mais
+        const desde = f.contratos ? data(f.primeiro_contrato)?.slice(3) : null
+        const anosPagos = [...new Set(f.pagos.map((p) => p.ano))].sort((a, b) => a - b)
+        const periodo = anosPagos.length > 1 ? `${anosPagos[0]} a ${anosPagos[anosPagos.length - 1]}` : `${anosPagos[0]}`
+        return (
         <>
           <Topo titulo={f.nome} sub={`${f.pessoa_fisica ? 'Pessoa física ou MEI' : 'CNPJ'} ${documento(f.ni)}`} volta={link.fichas('fornecedores')} />
           <main class="conteudo">
             <div class="trio">
               <div class="cartao"><span class="rotulo">Contratos</span><span class="valor">{num(f.contratos)}</span></div>
-              <div class="cartao"><span class="rotulo">Contratado</span><span class="valor">{f.contratos ? brlCurto(f.valor_total) : VAZIO}</span></div>
-              <div class="cartao"><span class="rotulo">Pago</span><span class="valor">{f.pago_total ? brlCurto(f.pago_total) : VAZIO}</span></div>
+              <div class="cartao">
+                <span class="rotulo">Contratado</span>
+                <span class="valor">{f.contratos ? brlCurto(f.valor_total) : VAZIO}</span>
+                {desde && <span class="apagado pequeno">PNCP, desde {desde}</span>}
+              </div>
+              <div class="cartao">
+                <span class="rotulo">Pago</span>
+                <span class="valor">{f.pago_total ? brlCurto(f.pago_total) : VAZIO}</span>
+                {anosPagos.length > 0 && <span class="apagado pequeno">TCE-RS, {periodo}</span>}
+              </div>
             </div>
+            {desde && anosPagos.length > 0 && (
+              <p class="apagado pequeno">
+                Os dois números não se comparam direto. O PNCP traz contratos assinados a partir de {desde}; o TCE-RS
+                traz tudo o que foi pago desde {anosPagos[0]}, inclusive por contratos mais antigos.
+              </p>
+            )}
             {f.repasse && <p class="apagado pequeno"><span class="chip cargo">órgão público ou banco</span> Recebe repasses ou retenções, não é venda de bem ou serviço.</p>}
             {f.pagos.length > 0 && (
               <section class="secao">
@@ -234,7 +254,8 @@ export function TelaFornecedor({ id }: { id: string }) {
             <Rodape />
           </main>
         </>
-      )}
+        )
+      }}
     </Carregado>
   )
 }
