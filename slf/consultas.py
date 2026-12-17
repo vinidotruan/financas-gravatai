@@ -91,6 +91,31 @@ def _destaque_concentracao(anos: list[dict]) -> tuple[float | None, dict | None]
                      "max_outros": max(outros)}
 
 
+def _destaque_serie(pontos: list[dict], limiar: float, relativo: bool = False) -> tuple[float | None, dict | None]:
+    """Mediana dos anos completos de uma série por ano e o ano que mais destoa dos outros (D46, D47).
+    Cada ponto tem ano, valor e ate (None no ano completo); só os completos com valor entram, e só com
+    3 ou mais. A distância é em pontos (valor menos a mediana dos outros) ou, com relativo, em vezes
+    (o maior dividido pelo menor); o destaque precisa chegar ao limiar e, no empate, vale o ano mais recente."""
+    completos = [p for p in pontos if p.get("ate") is None and p.get("valor") is not None]
+    if len(completos) < 3:
+        return None, None
+    mediana = round(statistics.median(p["valor"] for p in completos), 2)
+    melhor = None
+    for p in sorted(completos, key=lambda p: p["ano"]):
+        outros = [o["valor"] for o in completos if o is not p]
+        base = statistics.median(outros)
+        if relativo:
+            distancia = max(p["valor"], base) / min(p["valor"], base) if min(p["valor"], base) > 0 else 0.0
+        else:
+            distancia = abs(p["valor"] - base)
+        if distancia >= limiar and (melhor is None or distancia >= melhor[0]):
+            melhor = (distancia, p, outros)
+    if melhor is None:
+        return mediana, None
+    _, p, outros = melhor
+    return mediana, {"ano": p["ano"], "valor": p["valor"], "min_outros": min(outros), "max_outros": max(outros)}
+
+
 def _pct_direto(f: dict) -> float | None:
     """Fatia do valor sem licitação, só sobre os contratos com a compra conhecida (sem a compra, não se sabe)."""
     base = f.pop("valor_com_compra", None)
@@ -225,6 +250,50 @@ class Consulta:
         return {"total_empresas": do_ano,
                 "concentracao": {"anos": anos, "mediana": mediana, "destaque": destaque}}
 
+    def _padroes_pagamentos(self, prefeitura: int) -> dict:
+        """Quatro leituras por ano do que a prefeitura pagou a empresas (D47), com o mesmo recorte da
+        concentração (sem pessoa física e sem repasse): o total, a parte paga em dezembro, a parte paga
+        no primeiro semestre e a parte que foi para as empresas pagas em todos os anos completos.
+        Dezembro e semestre só existem no ano completo; o parcial leva a data do último pagamento."""
+        linhas = self._q("""
+            with emp as (select ano, ni from core.credor_ano
+                         where orgao = $o and not pessoa_fisica and not repasse and pago > 0),
+                 comp as (select distinct ano from core.despesa_mes where orgao = $o and mes = 12),
+                 fixas as (select ni from emp where ano in (select ano from comp)
+                           group by ni having count(*) = (select count(*) from comp))
+            select d.ano, count(distinct d.ni) as empresas, sum(d.valor) as pago,
+                   coalesce(sum(d.valor) filter (where d.mes = 12), 0) as dezembro,
+                   coalesce(sum(d.valor) filter (where d.mes <= 6), 0) as semestre1,
+                   coalesce(sum(d.valor) filter (where d.ni in (select ni from fixas)), 0) as fixas,
+                   d.ano in (select ano from comp) as completo,
+                   (select count(*) from fixas) as n_fixas, (select count(*) from comp) as n_completos
+            from core.despesa d join emp e on e.ano = d.ano and e.ni = d.ni
+            where d.orgao = $o
+            group by d.ano order by d.ano""", {"o": prefeitura})
+        ultimos = {r["ano"]: r["d"] for r in self._q(
+            "select ano, max(data) as d from core.despesa where orgao = ? group by ano", [prefeitura])}
+
+        def parte(r: dict, campo: str) -> float | None:
+            return round(100 * r[campo] / r["pago"], 1) if r["pago"] > 0 else None
+
+        anos = [{"ano": r["ano"], "empresas": r["empresas"], "pago": round(r["pago"], 2),
+                 "pct_dezembro": parte(r, "dezembro") if r["completo"] else None,
+                 "pct_semestre1": parte(r, "semestre1") if r["completo"] else None,
+                 "pct_fixas": parte(r, "fixas"),
+                 "ate": None if r["completo"] else ultimos.get(r["ano"])} for r in linhas]
+
+        def serie(campo: str, limiar: float, relativo: bool = False) -> dict:
+            mediana, destaque = _destaque_serie(
+                [{"ano": a["ano"], "valor": a[campo], "ate": a["ate"]} for a in anos], limiar, relativo)
+            return {"mediana": mediana, "destaque": destaque}
+
+        return {"anos": anos,
+                "anos_completos": linhas[0]["n_completos"] if linhas else 0,
+                "empresas_fixas": linhas[0]["n_fixas"] if linhas else 0,
+                "total": serie("pago", 1.5, relativo=True),
+                "dezembro": serie("pct_dezembro", 3),
+                "semestre1": serie("pct_semestre1", 3)}
+
     def inicio(self) -> dict:
         """A aba Início (D44): quem mais recebeu da prefeitura, quanto das emendas chegou, pedidos parados
         na Câmara, partidos e bairros que mais pedem e a folha perto do limite. Tudo com a data do dado."""
@@ -252,6 +321,7 @@ class Consulta:
                 "ate": ultimo if parcial else None,
             }
             recebeu.update(self._concentracao(prefeitura, ano))
+            recebeu["padroes"] = self._padroes_pagamentos(prefeitura)
         emendas = self.emendas()
         parados = self._q(f"""select situacao, count(*) as pedidos from core.pedido
                               where situacao is not null

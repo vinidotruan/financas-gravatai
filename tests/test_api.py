@@ -491,3 +491,76 @@ def test_pedidos_cobertura_marca_ano_corrente(cliente):
     assert [i["ano"] for i in c] == anos
     assert c[-1] == {"ano": 2026, "parcial": "corrente", "ate": "2026-11-19"}
     assert all(i == {"ano": i["ano"], "parcial": None, "ate": None} for i in c[:-1])
+
+
+# ===== Padrões dos pagamentos a empresas por ano: total, dezembro, primeiro semestre e recorrência (D47) =====
+
+def test_inicio_padroes_pagamentos(cliente):
+    _referencia_em("2026-11-19T10:00:00")
+    p = cliente.get("/api/inicio").json()["recebeu"]["padroes"]
+    # 2024: 999.999 em novembro e 10.000 em dezembro. 2025: 550.000 até junho (300 mil + 250 mil), estorno
+    # de 50 mil em outubro e 100.000 em dezembro. 2026 não tem dezembro: parcial, sem dezembro nem semestre
+    assert p["anos"] == [
+        {"ano": 2024, "empresas": 2, "pago": 1009999, "pct_dezembro": 1.0, "pct_semestre1": 0.0,
+         "pct_fixas": 100.0, "ate": None},
+        {"ano": 2025, "empresas": 2, "pago": 600000, "pct_dezembro": 16.7, "pct_semestre1": 91.7,
+         "pct_fixas": 100.0, "ate": None},
+        {"ano": 2026, "empresas": 2, "pago": 100000, "pct_dezembro": None, "pct_semestre1": None,
+         "pct_fixas": 100.0, "ate": "2026-02-20"},
+    ]
+    # as duas empresas receberam nos dois anos completos; pessoa física e repasse ficam fora
+    assert (p["anos_completos"], p["empresas_fixas"]) == (2, 2)
+
+
+def test_inicio_padroes_batem_com_a_concentracao(cliente):
+    r = cliente.get("/api/inicio").json()["recebeu"]
+    assert [(a["ano"], a["pago"], a["empresas"]) for a in r["padroes"]["anos"]] == [
+        (a["ano"], a["total_empresas"], a["empresas"]) for a in r["concentracao"]["anos"]]
+
+
+def test_inicio_padroes_sem_tres_anos_completos(cliente):
+    p = cliente.get("/api/inicio").json()["recebeu"]["padroes"]
+    vazio = {"mediana": None, "destaque": None}
+    assert (p["total"], p["dezembro"], p["semestre1"]) == (vazio, vazio, vazio)
+
+
+def test_inicio_padroes_no_publico(cliente, publico):
+    p = cliente.get("/api/inicio").json()["recebeu"]["padroes"]
+    assert [a["ano"] for a in p["anos"]] == [2024, 2025, 2026] and p["empresas_fixas"] == 2
+
+
+def _serie(*valores, parcial=None):
+    pontos = [{"ano": 2020 + i, "valor": v, "ate": None} for i, v in enumerate(valores)]
+    if parcial is not None:
+        pontos.append({"ano": 2020 + len(valores), "valor": parcial, "ate": "2026-02-27"})
+    return pontos
+
+
+def test_destaque_serie_em_pontos():
+    from slf.consultas import _destaque_serie
+
+    # menos de 3 anos completos: nada; o parcial não conta como ano
+    assert _destaque_serie(_serie(14.3, 9.4, parcial=30.0), 3) == (None, None)
+    # o ano mais longe da mediana dos outros, com 3 pontos ou mais de distância
+    assert _destaque_serie(_serie(14.3, 13.1, 17.0, 9.4), 3) == (
+        13.7, {"ano": 2023, "valor": 9.4, "min_outros": 13.1, "max_outros": 17.0})
+    # abaixo do limiar: mediana sem destaque
+    assert _destaque_serie(_serie(14.3, 13.1, 15.0, 13.0), 3) == (13.7, None)
+    # empate de distância: vale o ano mais recente
+    assert _destaque_serie(_serie(40.0, 50.0, 60.0), 3)[1]["ano"] == 2022
+    # ano parcial e ano sem valor ficam fora da conta, mesmo destoando
+    pontos = _serie(44.0, 45.0, 46.0, parcial=99.0) + [{"ano": 2019, "valor": None, "ate": None}]
+    assert _destaque_serie(pontos, 3) == (45.0, None)
+
+
+def test_destaque_serie_em_vezes():
+    from slf.consultas import _destaque_serie
+
+    # 633 é 1,76 vez a mediana dos outros (360): passa do limiar de 1,5
+    assert _destaque_serie(_serie(297.0, 360.0, 633.0, 361.0), 1.5, relativo=True) == (
+        360.5, {"ano": 2022, "valor": 633.0, "min_outros": 297.0, "max_outros": 361.0})
+    # 1,2 vez não passa; para baixo a conta é a mesma (o maior dividido pelo menor)
+    assert _destaque_serie(_serie(300.0, 360.0, 361.0), 1.5, relativo=True) == (360.0, None)
+    assert _destaque_serie(_serie(360.0, 361.0, 200.0), 1.5, relativo=True)[1]["ano"] == 2022
+    # valor zero não divide: fica sem destaque em vez de quebrar
+    assert _destaque_serie(_serie(0.0, 0.0, 0.0), 1.5, relativo=True) == (0.0, None)

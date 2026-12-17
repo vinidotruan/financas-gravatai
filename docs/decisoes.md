@@ -738,6 +738,58 @@ de baixa).
 
 ---
 
+### D47 · Quatro padrões dos pagamentos a empresas, abrindo o Início · 16/12/2026 · vale
+
+**Problema.** Depois da D46, o Ruan olhou o site e disse que "parece que não mudamos nada". Ele tinha
+citado cinco tipos de padrão (concentração, ritmo dentro do período, começo contra fim, recorrência e
+pico que não se repete) e só a concentração tinha chegado à tela. Os gráficos de Emendas e Pedidos são
+totais por ano: mostram volume, não padrão.
+
+**Decisão.** O Início abre com quatro blocos de padrão (D46), antes do cartão "Quem mais recebeu", um
+por tipo que faltava. Todos usam o mesmo recorte da concentração: pagamentos da prefeitura a empresas
+no TCE-RS, sem pessoa física e sem repasse (órgão público e banco). Os números de 16/12:
+
+1. **Pico: "A prefeitura pagou mais a empresas em algum ano?"** Total pago a empresas por ano. 2024
+   teve R$ 633,34 mi; os outros anos completos, entre R$ 297,66 mi e R$ 361,59 mi. O destaque é o ano
+   completo a 1,5 vez ou mais da mediana dos outros (a régua em vezes serve para valor em reais; a de
+   3 pontos, da D46, serve para porcentagem). O gráfico não leva linha de mediana: ela passava por cima
+   dos rótulos das três colunas parecidas.
+2. **Ritmo: "Dezembro pesa mais que os outros meses?"** Parte do pago a empresas no ano que saiu em
+   dezembro. 2025 teve 9,4%; os outros anos, entre 13,1% e 17,0%. A linha de referência é 8,3%, o que
+   cada mês teria se todos pagassem igual.
+3. **Começo contra fim: "Quanto do ano é pago no primeiro semestre?"** Parte paga de janeiro a junho.
+   2024 teve 30,8%; os outros anos, entre 43,4% e 45,6%. A linha de referência é 50%.
+4. **Recorrência: "As empresas pagas são as mesmas de um ano para o outro?"** 318 empresas receberam
+   em todos os 4 anos completos e ficaram com 73,5% a 81,4% do pago a empresas em cada ano. Não tem
+   destaque: a série sobe e desce sem um ano que destoe, e a frase dá a faixa.
+
+Regras que se somam às da D46:
+
+- Dezembro e primeiro semestre só existem em ano completo: o ano parcial não aparece nesses dois
+  gráficos. No total e na recorrência ele aparece hachurado.
+- O bloco de recorrência só aparece com dois anos completos ou mais. O grupo "em todos os anos
+  completos" pode encolher quando um ano novo fecha, e o método diz isso.
+- Os valores são os de cada ano, sem correção pela inflação, e o método diz isso.
+- A frase não aponta causa. O pico de 2024 e o primeiro semestre mais fraco do mesmo ano ficam
+  descritos, sem explicação na tela.
+- A régua do destaque virou uma função só (`_destaque_serie`), testada, em pontos ou em vezes.
+
+**Conferência.** Os números da API foram refeitos numa conta separada no DuckDB (mês e ano tirados da
+data do pagamento, recorrência por contagem de anos) e bateram em todos os anos. O total por ano é o
+mesmo `total_empresas` da concentração, e há teste que trava essa igualdade. O `slf conferir` passou
+na exportação pública.
+
+**Ficou de fora.** O detalhe do pico: em 2024, 8 empresas com R$ 5 mi ou mais receberam 3 vezes ou
+mais a própria mediana dos outros anos (R$ 247,5 mi juntas). Listar empresas ao lado de um pico pede
+cuidado de linguagem e uma tela própria. Também o perfil mês a mês inteiro (um mapa de 12 meses por
+ano) e a troca de empresas entre as 10 maiores de um ano para o outro.
+
+**Onde está.** `Consulta._padroes_pagamentos` e `_destaque_serie` em `slf/consultas.py`, no campo
+`inicio.recebeu.padroes`; `PadroesPagamentos` em `front/src/telas/inicio.tsx`; `frasePadrao` e `brlMi`
+em `front/src/formato.ts`; testes em `tests/test_api.py`.
+
+---
+
 ## Em aberto
 
 - **Coleta incremental do PNCP.** Hoje cada execução busca de novo a compra e os termos de todos os

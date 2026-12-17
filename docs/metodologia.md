@@ -177,6 +177,28 @@ hachurado no gráfico, com a data até onde o dado vai.
   da legislatura (o primeiro de 2022 é o 937 porque 2021 terminou no 936), então número alto no começo
   do ano não é falta de dado. Um pedido feito não diz se a prefeitura atendeu.
 
+### Os quatro padrões dos pagamentos a empresas (D47)
+
+Abrem o Início. Usam os pagamentos da prefeitura no TCE-RS (`core.despesa`), só a empresas: o credor
+precisa estar em `core.credor_ano` no mesmo ano como empresa (sem pessoa física, sem repasse, com pago
+maior que zero). Estorno entra com sinal negativo, no mês em que foi lançado. Os valores são os de cada
+ano, sem correção pela inflação.
+
+- **Total por ano.** Soma do pago a empresas. O destaque é o ano completo que fica a 1,5 vez ou mais da
+  mediana dos outros anos completos (o maior dividido pelo menor).
+- **Dezembro.** Pago a empresas com data em dezembro, dividido pelo pago a empresas no ano. Se todo mês
+  pagasse igual, cada um teria 8,3%. Só anos completos. Destaque a 3 pontos ou mais da mediana dos outros.
+- **Primeiro semestre.** Pago a empresas de janeiro a junho, dividido pelo pago no ano. Só anos
+  completos. Mesma régua de 3 pontos.
+- **Recorrência.** Empresa é o CNPJ. O grupo é quem recebeu em todos os anos completos; o número é a
+  parte do pago a empresas em cada ano que foi para esse grupo. O grupo encolhe quando um ano novo fecha
+  e uma empresa não recebe nele, então a série muda um pouco a cada ano fechado.
+
+Nenhum dos quatro diz por que o número mudou. Para refazer o de dezembro: `select d.ano, sum(d.valor)
+filter (where d.mes = 12) / sum(d.valor) from core.despesa d join core.credor_ano c on c.orgao = d.orgao
+and c.ano = d.ano and c.ni = d.ni where d.orgao = <prefeitura> and not c.pessoa_fisica and not c.repasse
+and c.pago > 0 group by d.ano`.
+
 ## Limites conhecidos
 
 - As fontes atrasam e corrigem dados; o painel mostra a data da última coleta boa de cada uma.

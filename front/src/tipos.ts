@@ -263,6 +263,12 @@ export interface Vereador {
   fontes: FonteRef[]
 }
 
+/** Mediana dos anos completos e o ano que destoa dos outros; null com menos de 3 anos completos (D46, D47) */
+export interface SeriePadrao {
+  mediana: number | null
+  destaque: { ano: number; valor: number; min_outros: number; max_outros: number } | null
+}
+
 /** A aba Início (D44): /api/inicio e inicio.json */
 export interface Inicio {
   data_referencia: string
@@ -281,6 +287,20 @@ export interface Inicio {
       /** mediana do pct_top10 dos anos completos; null com menos de 3 */
       mediana: number | null
       destaque: { ano: number; pct_top10: number; min_outros: number; max_outros: number } | null
+    }
+    /** quatro leituras por ano do que foi pago a empresas (D47) */
+    padroes: {
+      /** `pct_dezembro` e `pct_semestre1` só no ano completo; `ate` só no ano parcial */
+      anos: {
+        ano: number; empresas: number; pago: number
+        pct_dezembro: number | null; pct_semestre1: number | null; pct_fixas: number | null; ate: string | null
+      }[]
+      anos_completos: number
+      /** empresas pagas em todos os anos completos */
+      empresas_fixas: number
+      total: SeriePadrao
+      dezembro: SeriePadrao
+      semestre1: SeriePadrao
     }
   } | null
   emendas: { indicado: number; transferido: number }

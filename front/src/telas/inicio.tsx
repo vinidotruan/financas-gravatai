@@ -1,10 +1,10 @@
 import { BarraProgresso, BarrasValor, CartaoPergunta } from '../componentes/cartoes'
 import { useCarregar } from '../componentes/carregar'
 import { MedidorLRF } from '../componentes/medidor'
-import { ColunasAno } from '../componentes/padrao'
+import { BlocoPadrao, ColunasAno } from '../componentes/padrao'
 import { Carregado, Fontes, Rodape, Topo } from '../componentes/pecas'
 import { dados } from '../dados'
-import { brlCurto, data, num, pct, pctDireto } from '../formato'
+import { brlCurto, brlMi, data, frasePadrao, num, pct, pctDireto } from '../formato'
 import { link } from '../rotas'
 import type { Inicio } from '../tipos'
 
@@ -45,6 +45,86 @@ function QuemMaisRecebeu({ r }: { r: Inicio['recebeu'] }) {
         Sem órgãos públicos e bancos. Fonte: TCE-RS{!temPadrao && r.ate ? `, ${r.ano_corrente} até ${data(r.ate)}` : ''}.
       </p>
     </CartaoPergunta>
+  )
+}
+
+/* Os padrões dos pagamentos a empresas (D47): quatro blocos de padrão (D46), um por pergunta. Cada um
+   compara os anos completos entre si; o ano que ainda não fechou aparece hachurado, fora da frase. */
+function PadroesPagamentos({ r }: { r: Inicio['recebeu'] }) {
+  if (!r) return null
+  const p = r.padroes
+  const completos = p.anos.filter((a) => a.ate === null)
+  if (!completos.length) return null
+  const um = (n: number) => pctDireto(n, 1)
+  const parcial = (a: { ate: string | null }) => (a.ate ? `até ${data(a.ate).slice(0, 5)}` : null)
+  const aberto = p.anos.find((a) => a.ate !== null)
+  const hachurado = aberto ? <p>O ano hachurado ({aberto.ano}) vai até {data(aberto.ate)} e não entra na frase nem na comparação entre os anos.</p> : null
+  const recorte = 'Ficam de fora pessoa física, órgãos públicos e bancos (repasses).'
+
+  const fraseTotal = frasePadrao(p.total, completos.map((a) => ({ ano: a.ano, valor: a.pago })), brlCurto,
+    (v) => `a prefeitura pagou ${v} a empresas`)
+  const fraseDezembro = frasePadrao(p.dezembro, completos.map((a) => ({ ano: a.ano, valor: a.pct_dezembro })), um,
+    (v) => `dezembro teve ${v} do que a prefeitura pagou a empresas no ano`)
+  const fraseSemestre = frasePadrao(p.semestre1, completos.map((a) => ({ ano: a.ano, valor: a.pct_semestre1 })), um,
+    (v) => `o primeiro semestre teve ${v} do que a prefeitura pagou a empresas no ano`)
+  const fixas = completos.map((a) => a.pct_fixas).filter((v): v is number => v != null)
+  const porAno = completos.map((a) => a.empresas)
+
+  return (
+    <>
+      {fraseTotal && (
+        <BlocoPadrao pergunta="A prefeitura pagou mais a empresas em algum ano?" mudou={fraseTotal}
+          metodo={<>
+            <p>Soma do que a prefeitura pagou a empresas em cada ano, pelos dados do TCE-RS. {recorte}</p>
+            <p>São os valores de cada ano, sem correção pela inflação.</p>
+            {hachurado}
+            <p>O destaque é o ano completo que fica a 1,5 vez ou mais da mediana dos outros.</p>
+          </>}>
+          <ColunasAno compacto formato={brlMi} rotuloValor="Pago a empresas" destaque={p.total.destaque?.ano}
+            pontos={p.anos.map((a) => ({ ano: a.ano, valor: a.pago, parcial: parcial(a) }))} />
+        </BlocoPadrao>
+      )}
+      {fraseDezembro && (
+        <BlocoPadrao pergunta="Dezembro pesa mais que os outros meses?" mudou={fraseDezembro}
+          metodo={<>
+            <p>Pagamentos a empresas com data em dezembro, divididos pelo total pago a empresas no mesmo ano. {recorte}</p>
+            <p>Se todo mês pagasse igual, cada um teria {um(100 / 12)} do ano.</p>
+            <p>Só entram anos que já têm dezembro no TCE-RS. O destaque é o ano a 3 pontos ou mais da mediana dos outros.</p>
+          </>}>
+          <ColunasAno compacto formato={um} rotuloValor="Parte do ano paga em dezembro" destaque={p.dezembro.destaque?.ano}
+            referencia={{ valor: 100 / 12, rotulo: 'se todo mês pagasse igual' }}
+            pontos={completos.filter((a) => a.pct_dezembro != null).map((a) => ({ ano: a.ano, valor: a.pct_dezembro as number }))} />
+        </BlocoPadrao>
+      )}
+      {fraseSemestre && (
+        <BlocoPadrao pergunta="Quanto do ano é pago no primeiro semestre?" mudou={fraseSemestre}
+          metodo={<>
+            <p>Pagamentos a empresas de janeiro a junho, divididos pelo total pago a empresas no mesmo ano. {recorte}</p>
+            <p>Se os dois semestres pagassem igual, o primeiro teria {um(50)}.</p>
+            <p>Só entram anos que já têm dezembro no TCE-RS. O destaque é o ano a 3 pontos ou mais da mediana dos outros.</p>
+          </>}>
+          <ColunasAno compacto formato={um} rotuloValor="Parte do ano paga no primeiro semestre" destaque={p.semestre1.destaque?.ano}
+            referencia={{ valor: 50, rotulo: 'metade do ano' }}
+            pontos={completos.filter((a) => a.pct_semestre1 != null).map((a) => ({ ano: a.ano, valor: a.pct_semestre1 as number }))} />
+        </BlocoPadrao>
+      )}
+      {p.anos_completos >= 2 && p.empresas_fixas > 0 && fixas.length > 0 && (
+        <BlocoPadrao pergunta="As empresas pagas são as mesmas de um ano para o outro?"
+          mudou={`${num(p.empresas_fixas)} empresas receberam em todos os ${p.anos_completos} anos completos. Elas ficaram com `
+            + `${Math.min(...fixas) === Math.max(...fixas) ? um(fixas[0]) : `${um(Math.min(...fixas))} a ${um(Math.max(...fixas))}`} `
+            + 'do que a prefeitura pagou a empresas em cada um desses anos.'}
+          href={link.fichas('fornecedores')} rotuloLink="Ver as empresas"
+          metodo={<>
+            <p>A mesma empresa é o mesmo CNPJ. Entra no grupo quem recebeu da prefeitura em todos os anos completos do TCE-RS. {recorte}</p>
+            <p>Em cada ano completo, de {num(Math.min(...porAno))} a {num(Math.max(...porAno))} empresas receberam.</p>
+            {hachurado}
+            <p>Quando um ano novo fechar, o grupo pode encolher: basta a empresa não receber nesse ano.</p>
+          </>}>
+          <ColunasAno compacto formato={um} rotuloValor="Parte paga às empresas presentes em todos os anos completos"
+            pontos={p.anos.filter((a) => a.pct_fixas != null).map((a) => ({ ano: a.ano, valor: a.pct_fixas as number, parcial: parcial(a) }))} />
+        </BlocoPadrao>
+      )}
+    </>
   )
 }
 
@@ -133,6 +213,7 @@ export function TelaInicio() {
         <Carregado estado={inicio} oque="o início">
           {(i) => (
             <>
+              <PadroesPagamentos r={i.recebeu} />
               <QuemMaisRecebeu r={i.recebeu} />
               <Emendas e={i.emendas} />
               <Parados p={i.parados} />

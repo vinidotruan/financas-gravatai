@@ -165,3 +165,25 @@ export function fraseConcentracao(c: Concentracao): string | null {
   if (!ultimo) return null
   return `As 10 maiores empresas ficaram com ${pctDireto(ultimo.pct_top10, 1)} do que a prefeitura pagou a empresas em ${ultimo.ano}.`
 }
+
+/** Valor em milhões sem casas (R$ 633 mi), para caber em cima de uma coluna do gráfico. */
+export function brlMi(v: number): string {
+  return `R$ ${inteiro.format(Math.round(v / 1e6))} mi`
+}
+
+/** Frase de um bloco de padrão (D46, D47): o ano em destaque contra os outros anos completos; sem
+    destaque, só o último ano completo; null sem ano completo. `oque` recebe o valor já formatado. */
+export function frasePadrao(
+  serie: import('./tipos').SeriePadrao,
+  completos: { ano: number; valor: number | null }[],
+  formato: (n: number) => string,
+  oque: (valor: string) => string,
+): string | null {
+  const d = serie.destaque
+  if (d) {
+    return `Em ${d.ano}, ${oque(formato(d.valor))}. Nos outros anos completos, entre ${formato(d.min_outros)} e ${formato(d.max_outros)}.`
+  }
+  const ultimo = completos.filter((a) => a.valor != null).pop()
+  if (!ultimo || ultimo.valor == null) return null
+  return `Em ${ultimo.ano}, ${oque(formato(ultimo.valor))}.`
+}
