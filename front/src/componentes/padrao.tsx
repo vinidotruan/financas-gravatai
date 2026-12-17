@@ -1,16 +1,22 @@
 import type { ComponentChildren } from 'preact'
 import { useRef } from 'preact/hooks'
+import { Cartao, Detalhe } from './cartoes'
+import { useLargura } from './largura'
+import { type ItemLegenda, Legenda } from './legenda'
 
 /* Bloco de padrão (D46): uma pergunta, o que mudou, um gráfico simples e o método de cálculo.
-   O gráfico descreve, não acusa: só tons de marca e neutros, nunca as cores de alerta. */
+   As cores seguem a regra do D50: cinza compara, azul é o ano de que a frase fala, verde é o que
+   chegou ou atingiu a linha. Sem destaque na frase, todas as colunas ficam cinza. */
 
 export interface PontoAno {
   ano: number
   valor: number
-  /** Fatia preenchida dentro da coluna (ex.: transferido dentro do indicado). */
+  /** Fatia preenchida dentro da coluna: o que já chegou (transferido dentro do indicado). Sai em verde. */
   parte?: number
   /** Texto curto embaixo do ano (ex.: "até 27/02"); a coluna fica hachurada. */
   parcial?: string | null
+  /** Só em gráfico com uma linha a atingir (o mínimo da lei): true pinta a coluna de verde. */
+  atingiu?: boolean
 }
 
 let contador = 0
@@ -26,30 +32,68 @@ function emLinhas(texto: string): string[] {
   return [texto.slice(0, corte), texto.slice(corte + 1)]
 }
 
+/** Largura média de um caractere do texto do gráfico, em relação ao tamanho da fonte. */
+const LARGURA_LETRA = 0.56
+
 export function ColunasAno(props: {
   pontos: PontoAno[]
   formato: (n: number) => string
   referencia?: { valor: number; rotulo: string }
   destaque?: number
+  /** O que o azul quer dizer na legenda. Padrão: o ano de que a frase fala. */
+  rotuloDestaque?: string
   rotuloValor: string
   rotuloParte?: string
+  /** Textos da legenda quando os pontos trazem `atingiu`. */
+  rotuloAtingiu?: string
+  rotuloNaoAtingiu?: string
   /** Versão baixa, para caber dentro de um cartão que já tem outro gráfico. */
   compacto?: boolean
 }) {
   const idRef = useRef(0)
   if (!idRef.current) idRef.current = ++contador
+  const [caixa, W] = useLargura()
   const { pontos, formato, referencia, destaque, rotuloValor, rotuloParte } = props
   if (!pontos.length) return null
   const id = `hach-${idRef.current}`
 
-  const W = 340, L = 10, R = 330, T = 38, B = props.compacto ? 98 : 150
-  const temParcial = pontos.some((p) => p.parcial)
-  const H = B + (temParcial ? (props.compacto ? 34 : 46) : 24)
+  // o desenho usa a largura real da caixa: 1 unidade é 1 px, e o texto sai no tamanho de tokens.css.
+  // Só encolhe (até 9,5 px) quando as colunas ficam estreitas demais para o valor caber em cima.
+  const passo = W / pontos.length
+  const largura = Math.min(passo * 0.62, 64)
+  const cx = (i: number) => passo * (i + 0.5)
+  const caber = (letras: number, folga: number, min: number, max: number) =>
+    Math.max(min, Math.min(max, Math.floor(((passo - folga) / (letras * LARGURA_LETRA)) * 2) / 2))
+  const fonteValor = caber(Math.max(...pontos.map((p) => formato(p.valor).length)), 6, 9.5, 12)
+  const linhasParcial = pontos.map((p) => (p.parcial ? emLinhas(p.parcial) : []))
+  const maiorParcial = Math.max(0, ...linhasParcial.flat().map((l) => l.length))
+  const fonteParcial = maiorParcial ? caber(maiorParcial, 4, 9, 11) : 11
+  const T = Math.ceil(fonteValor) + 8
+  const B = T + (props.compacto ? 76 : 128)
+  const H = B + 22 + Math.max(0, ...linhasParcial.map((l) => l.length)) * 13
   const topo = Math.max(...pontos.map((p) => p.valor), referencia?.valor ?? 0, 0) || 1
   const y = (v: number) => B - (Math.max(v, 0) / topo) * (B - T)
-  const passo = (R - L) / pontos.length
-  const largura = Math.min(passo * 0.62, 56)
-  const cx = (i: number) => L + passo * (i + 0.5)
+  // o número nunca fica em cima da linha de referência: se ela passa na altura dele, ele sobe para cima dela
+  const yRef = referencia ? y(referencia.valor) : null
+  const yValor = (v: number) => {
+    const yv = y(v)
+    return yRef != null && yRef <= yv && yv - yRef < fonteValor + 9 ? yRef - 5 : yv - 5
+  }
+
+  const temParte = pontos.some((p) => p.parte != null)
+  const temFoco = destaque !== undefined && pontos.some((p) => p.ano === destaque)
+  const legenda: ItemLegenda[] = []
+  if (temParte) {
+    legenda.push({ marca: 'cumprido', texto: rotuloParte ?? 'parte' })
+    legenda.push({ marca: 'vazada', texto: rotuloValor.toLowerCase() })
+  }
+  if (pontos.some((p) => p.atingiu === true)) legenda.push({ marca: 'cumprido', texto: props.rotuloAtingiu ?? 'atingiu' })
+  if (pontos.some((p) => p.atingiu === false)) legenda.push({ marca: 'contexto', texto: props.rotuloNaoAtingiu ?? 'não atingiu' })
+  if (temFoco) {
+    legenda.push({ marca: temParte ? 'vazada-foco' : 'foco', texto: props.rotuloDestaque ?? 'o ano de que a frase fala' })
+    if (!temParte && pontos.length > 1) legenda.push({ marca: 'contexto', texto: 'os outros anos' })
+  }
+  if (referencia) legenda.push({ marca: 'referencia', texto: `${referencia.rotulo}: ${formato(referencia.valor)}` })
 
   const texto = pontos.map((p) => {
     let t = `${p.ano} ${formato(p.valor)}`
@@ -60,53 +104,48 @@ export function ColunasAno(props: {
   const aria = `${rotuloValor} por ano: ${texto}${referencia ? `. ${referencia.rotulo}: ${formato(referencia.valor)}` : ''}`
 
   return (
-    <svg class="colunas-ano" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={aria}>
-      <defs>
-        {['n', 'd'].map((t) => (
-          <pattern key={t} id={`${id}-${t}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width="6" height="6" class="hach-fundo" />
-            <line x1="0" y1="0" x2="0" y2="6" class={`hach-traco ${t === 'd' ? 'destaque' : ''}`} />
-          </pattern>
+    <div class="colunas-ano" ref={caixa}>
+      <Legenda itens={legenda} />
+      <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={aria}>
+        <defs>
+          {['n', 'd'].map((t) => (
+            <pattern key={t} id={`${id}-${t}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="6" class="hach-fundo" />
+              <line x1="0" y1="0" x2="0" y2="6" class={`hach-traco ${t === 'd' ? 'foco' : ''}`} />
+            </pattern>
+          ))}
+        </defs>
+        <line class="base" x1="0" x2={W} y1={B} y2={B} />
+        {pontos.map((p, i) => {
+          const foco = destaque !== undefined && p.ano === destaque
+          const cor = p.atingiu ? 'cumprido' : foco ? 'foco' : ''
+          const x0 = cx(i) - largura / 2
+          const fundo = p.parcial ? `url(#${id}-${foco ? 'd' : 'n'})` : undefined
+          return (
+            <g key={p.ano}>
+              <rect class={`col ${cor} ${p.parte != null || p.parcial ? 'vazada' : ''}`}
+                x={x0} y={y(p.valor)} width={largura} height={B - y(p.valor)} rx="2"
+                // por style: o fill do CSS ganha do atributo fill do SVG, e a hachura sumiria
+                style={fundo ? { fill: fundo } : undefined} />
+              {p.parte != null && (
+                <rect class="col-parte" x={x0} y={y(Math.min(p.parte, p.valor))} width={largura}
+                  height={B - y(Math.min(p.parte, p.valor))} rx="2" />
+              )}
+              <text class={`ano ${foco ? 'neg' : ''}`} x={cx(i)} y={B + 16} text-anchor="middle">{p.ano}</text>
+              {linhasParcial[i].map((l, k) => (
+                <text key={k} class="parcial" x={cx(i)} y={B + 29 + k * 13} text-anchor="middle"
+                  style={{ fontSize: `${fonteParcial}px` }}>{l}</text>
+              ))}
+            </g>
+          )
+        })}
+        {yRef != null && <line class="ref" x1="0" x2={W} y1={yRef} y2={yRef} />}
+        {pontos.map((p, i) => (
+          <text key={p.ano} class={`val ${destaque !== undefined && p.ano === destaque ? 'neg' : ''}`} x={cx(i)}
+            y={yValor(p.valor)} text-anchor="middle" style={{ fontSize: `${fonteValor}px` }}>{formato(p.valor)}</text>
         ))}
-      </defs>
-      <line class="base" x1={L} x2={R} y1={B} y2={B} />
-      {pontos.map((p, i) => {
-        const forte = destaque === undefined || p.ano === destaque
-        const x0 = cx(i) - largura / 2
-        const alto = B - y(p.valor)
-        const fundo = p.parcial ? `url(#${id}-${forte ? 'd' : 'n'})` : undefined
-        const linhasParcial = p.parcial ? emLinhas(p.parcial) : []
-        const negrito = destaque !== undefined && p.ano === destaque
-        return (
-          <g key={p.ano}>
-            <rect class={`col ${forte ? 'forte' : ''} ${p.parte != null || p.parcial ? 'vazada' : ''}`}
-              x={x0} y={y(p.valor)} width={largura} height={alto} rx="2"
-              // por style: o fill do CSS ganha do atributo fill do SVG, e a hachura sumiria
-              style={fundo ? { fill: fundo } : undefined} />
-            {p.parte != null && (
-              <rect class={`col-parte ${forte ? 'forte' : ''}`} x={x0} y={y(Math.min(p.parte, p.valor))} width={largura}
-                height={B - y(Math.min(p.parte, p.valor))} rx="2" />
-            )}
-            <text class={`ano ${negrito ? 'neg' : ''}`} x={cx(i)} y={B + 15} text-anchor="middle">{p.ano}</text>
-            {linhasParcial.map((l, k) => (
-              <text key={k} class="parcial" x={cx(i)} y={B + 28 + k * 11} text-anchor="middle">{l}</text>
-            ))}
-          </g>
-        )
-      })}
-      {referencia && (
-        <g>
-          <line class="ref" x1={L} x2={R} y1={y(referencia.valor)} y2={y(referencia.valor)} />
-          <line class="ref" x1={L} x2={L + 20} y1="8" y2="8" />
-          <text class="ref-txt" x={L + 26} y="12">{`${referencia.rotulo}: ${formato(referencia.valor)}`}</text>
-        </g>
-      )}
-      {/* os valores vêm por último: o contorno do texto cobre a linha de referência que passa por trás */}
-      {pontos.map((p, i) => (
-        <text key={p.ano} class={`val ${destaque !== undefined && p.ano === destaque ? 'neg' : ''}`} x={cx(i)}
-          y={y(p.valor) - 5} text-anchor="middle">{formato(p.valor)}</text>
-      ))}
-    </svg>
+      </svg>
+    </div>
   )
 }
 
@@ -115,19 +154,16 @@ export function BlocoPadrao(props: {
   mudou: string
   children: ComponentChildren
   metodo: ComponentChildren
+  /** Seletor ou filtro que muda só este bloco; fica logo abaixo da pergunta. */
+  controles?: ComponentChildren
   href?: string
   rotuloLink?: string
 }) {
   return (
-    <section class="cartao padrao">
-      <h2 class="rotulo">{props.pergunta}</h2>
+    <Cartao titulo={props.pergunta} controles={props.controles} classe="padrao" href={props.href} rotuloLink={props.rotuloLink}>
       <p class="mudou">{props.mudou}</p>
       {props.children}
-      <details class="pequeno">
-        <summary>Como foi calculado</summary>
-        {props.metodo}
-      </details>
-      {props.href && <a class="ver" href={props.href}>{props.rotuloLink ?? 'Ver mais'}</a>}
-    </section>
+      <Detalhe resumo="Como foi calculado">{props.metodo}</Detalhe>
+    </Cartao>
   )
 }

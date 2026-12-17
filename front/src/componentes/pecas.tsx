@@ -4,6 +4,7 @@ import { dados, ErroDados, urlFoto } from '../dados'
 import { AREA, data, dataHora, FONTE, formatar, SEVERIDADE } from '../formato'
 import { link, voltar } from '../rotas'
 import type { FonteRef, Formato, Severidade, Sinal, Status } from '../tipos'
+import { Cartao } from './cartoes'
 import type { Estado } from './carregar'
 import { useCarregar } from './carregar'
 
@@ -48,8 +49,10 @@ export function Carregado<T>(props: { estado: Estado<T>; oque: string; children:
   return <>{estado.dados !== null && props.children(estado.dados)}</>
 }
 
-export function ChipSeveridade(props: { severidade: Severidade; area?: string }) {
-  const classe = props.severidade === 'alto' ? 'alto' : props.severidade === 'baixo' ? 'baixo' : ''
+/** Gravidade da regra, em texto. Âmbar é atenção e vermelho é alto (D50); `semCor` é para a tela de um
+ *  caso, que traz o nome de uma empresa ou pessoa: ali o texto diz a gravidade e a cor não entra. */
+export function ChipSeveridade(props: { severidade: Severidade; area?: string; semCor?: boolean }) {
+  const classe = props.semCor || props.severidade === 'baixo' ? 'baixo' : props.severidade === 'alto' ? 'alto' : ''
   return (
     <span class={`sev ${classe}`}>
       {SEVERIDADE[props.severidade] ?? props.severidade}{props.area ? ` · ${AREA[props.area] ?? props.area}` : ''}
@@ -57,14 +60,10 @@ export function ChipSeveridade(props: { severidade: Severidade; area?: string })
   )
 }
 
-const CLASSE_STATUS: Record<Status, string> = {
-  // "confirmado" sem cor de alerta: no site público todo sinal é confirmado ou encaminhado, e o selo fica
-  // ao lado do nome da empresa (D46)
-  novo: '', 'em análise': 'atencao', descartado: '', confirmado: '', encaminhado: 'ok',
-}
-
+/** O status da revisão vai sempre em selo neutro: ele fica ao lado do nome de uma empresa (D46), e
+ *  "encaminhado" não é "chegou" nem "em análise" é "perto do limite" (D50). O texto diz o estado. */
 export function ChipStatus(props: { status: Status }) {
-  return <span class={`chip ${CLASSE_STATUS[props.status] ?? ''}`}>{props.status}</span>
+  return <span class="chip">{props.status}</span>
 }
 
 const LIGACOES = new Set(['de', 'da', 'do', 'das', 'dos', 'e'])
@@ -106,8 +105,7 @@ export function ChipsFonte(props: { fontes: (FonteRef | string)[] }) {
 /** De onde veio o dado e quando foi a última coleta boa */
 export function Fontes(props: { fontes: FonteRef[] }) {
   return (
-    <section class="secao" aria-label="Fontes">
-      <span class="rotulo">Fontes</span>
+    <Cartao titulo="Fontes">
       <ul class="lista">
         {props.fontes.map((f) => (
           <li key={f.nome}>
@@ -121,7 +119,7 @@ export function Fontes(props: { fontes: FonteRef[] }) {
           </li>
         ))}
       </ul>
-    </section>
+    </Cartao>
   )
 }
 

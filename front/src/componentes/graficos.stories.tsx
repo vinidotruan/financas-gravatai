@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/preact-vite'
 import type { Emenda } from '../tipos'
-import { CargosEmendas, PizzaAreas } from './graficos'
+import { Cartao } from './cartoes'
+import { AreasEmendas, CargosEmendas } from './graficos'
 
 const meta: Meta = { title: 'Gráficos' }
 export default meta
@@ -21,14 +22,20 @@ const EMENDAS: Emenda[] = AREAS.map(([area, indicado, cargo], i) => ({
   areas: [{ area, indicado }],
 }))
 
-/** Pizza das emendas por área: 5 fatias com cor e "Outras", com as áreas de dentro listadas. */
-export const Pizza: StoryObj = { render: () => <PizzaAreas emendas={EMENDAS} todas={EMENDAS} /> }
-
-/** Uma área só: o círculo inteiro. */
-export const PizzaDeUmaArea: StoryObj = {
-  name: 'Pizza de uma área',
-  render: () => <PizzaAreas emendas={EMENDAS.slice(0, 1)} todas={EMENDAS} />,
+/** Emendas por área: barras cinza, da maior para a menor, com a parte de cada uma (D50: barra, não pizza). */
+export const PorArea: StoryObj = {
+  name: 'Por área',
+  render: () => <Cartao titulo="Indicado por área"><AreasEmendas emendas={EMENDAS} /></Cartao>,
 }
 
-/** Indicado por cargo: deputados federais e senadores. */
-export const PorCargo: StoryObj = { name: 'Por cargo', render: () => <CargosEmendas emendas={EMENDAS} /> }
+/** Uma área só: uma barra inteira. */
+export const UmaArea: StoryObj = {
+  name: 'Uma área só',
+  render: () => <Cartao titulo="Indicado por área"><AreasEmendas emendas={EMENDAS.slice(0, 1)} /></Cartao>,
+}
+
+/** Indicado por cargo: deputados federais e senadores, como números lado a lado. */
+export const PorCargo: StoryObj = {
+  name: 'Por cargo',
+  render: () => <Cartao titulo="Indicado por cargo"><CargosEmendas emendas={EMENDAS} /></Cartao>,
+}

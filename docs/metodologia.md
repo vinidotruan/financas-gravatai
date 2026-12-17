@@ -237,6 +237,32 @@ e em saúde pelo menos 15% (Lei Complementar 141/2012, art. 7º).
 Para refazer: `select exercicio, bimestre, area, aplicado, pct_minimo, pct_aplicado from
 core.minimo_legal order by area, exercicio`.
 
+## O que cada cor diz (D50)
+
+Cada cor do painel responde a uma pergunta e não aparece fora dela. Links, abas, filtros, botões e o
+número grande usam a cor do texto.
+
+| Cor | Significa | Onde aparece |
+|---|---|---|
+| Cinza | comparação | os anos e itens que a frase não destaca; rankings |
+| Azul | o dado de que a frase fala | um ano, o valor atual |
+| Verde | chegou ou foi cumprido | emenda transferida; número declarado igual ou acima do mínimo da lei |
+| Âmbar | perto do limite | linhas de alerta e prudencial; sinal de atenção |
+| Vermelho | limite da lei | linha do máximo; sinal alto. Nunca em barra nem junto de nome de pessoa ou empresa |
+
+- **Sem destaque, tudo cinza.** Se a frase não aponta um ano, nenhuma coluna ganha cor.
+- **A cor nunca vai sozinha.** Todo gráfico com mais de uma cor tem legenda. Todo limite tem nome, valor
+  e traço próprio (alerta pontilhado, prudencial tracejado, máximo contínuo). Motivo: no tema escuro,
+  verde e vermelho ficam iguais para quem tem deuteranopia, e âmbar e vermelho são próximos para todos.
+- **Verde não é julgamento.** Nos mínimos da lei, verde diz só que o número declarado pela prefeitura
+  ficou igual ou acima do mínimo. Quem julga o cumprimento é o TCE-RS (D49).
+- **Barras, não pizza.** Comprimento é lido com mais precisão do que ângulo.
+
+A regra se apoia em estudos de percepção e de leitura de gráficos, listados com o link na D50
+(`docs/decisoes.md`), junto com o que eles não provam: nada foi medido com moradores de São Leopoldo, o
+azul do destaque é escolha do projeto, e dos artigos foram lidos os resumos. Para refazer o teste de
+contraste e de daltonismo: `python3 scripts/teste-cores.py`.
+
 ## Limites conhecidos
 
 - As fontes atrasam e corrigem dados; o painel mostra a data da última coleta boa de cada uma.

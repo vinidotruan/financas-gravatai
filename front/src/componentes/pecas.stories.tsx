@@ -4,13 +4,14 @@ import { ChipCargo, Foto, Topo } from './pecas'
 const meta: Meta = { title: 'Componentes/Peças' }
 export default meta
 
-/** Chips: cargo (contorno), tema e bairro (neutro), fonte e estados. */
+/** Chips: cargo (contorno), tema e bairro (neutro), fonte e estados do sistema. Falha não usa vermelho:
+ *  vermelho é só o limite da lei (D50). */
 export const Chips: StoryObj = {
   render: () => (
     <div style={{ display: 'grid', gap: '12px' }}>
       <div class="chips"><ChipCargo cargo="Vereador" /><ChipCargo cargo="Vereadora" /><ChipCargo cargo="Deputada federal" /><ChipCargo cargo="Senador" /><ChipCargo cargo="Comissão" /></div>
       <div class="chips"><span class="chip">Limpeza e capina</span><span class="chip">Vicentina</span></div>
-      <div class="chips"><span class="chip fonte">Transferegov</span><span class="chip ok">ok</span><span class="chip atencao">atenção</span><span class="chip alto">alto</span></div>
+      <div class="chips"><span class="chip fonte">Transferegov</span><span class="chip ok">ok</span><span class="chip atencao">atenção</span><span class="chip forte">falhou</span></div>
     </div>
   ),
 }

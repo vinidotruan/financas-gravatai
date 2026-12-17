@@ -31,7 +31,7 @@ export function TelaDiagnostico() {
               .sort((a, b) => b.inicio.localeCompare(a.inicio))
             return lista.length === 0
               ? <p class="vazio">Nenhuma execução registrada ainda.</p>
-              : <div class="secao">{lista.map((x) => <CartaoExecucao key={x.id} execucao={x} />)}</div>
+              : <>{lista.map((x) => <CartaoExecucao key={x.id} execucao={x} />)}</>
           }}
         </Carregado>
       </main>

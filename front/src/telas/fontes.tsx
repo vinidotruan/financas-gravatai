@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks'
+import { Cartao } from '../componentes/cartoes'
 import { useCarregar } from '../componentes/carregar'
 import { Carregado, Rodape, Topo } from '../componentes/pecas'
 import { dados, MODO_DADOS } from '../dados'
@@ -47,6 +48,7 @@ export function TelaFontes() {
         <Carregado estado={fontes} oque="as fontes">
           {(f) => (
             <>
+              <Cartao titulo="Fontes do painel">
               <ul class="lista">
                 {f.fontes.map((x) => (
                   <li key={x.fonte}>
@@ -64,14 +66,14 @@ export function TelaFontes() {
                   </li>
                 ))}
               </ul>
+              </Cartao>
               {f.erros_de_regra.length > 0 && (
                 <div class="aviso" role="alert">
                   <strong>Regras que falharam na última atualização</strong>
                   {f.erros_de_regra.map((e) => <span key={e.regra_id} class="pequeno">{e.regra_id}: {e.mensagem}</span>)}
                 </div>
               )}
-              <div class="cartao">
-                <span class="rotulo">Como este painel funciona</span>
+              <Cartao titulo="Como este painel funciona">
                 <p class="pequeno">
                   Os dados vêm de APIs públicas, são guardados como vieram e passam por regras que apontam pontos de
                   atenção. Uma fonte que falha não apaga a outra: vale a última coleta boa de cada uma.
@@ -82,12 +84,11 @@ export function TelaFontes() {
                     : 'Modo privado: aparecem todos os sinais e dá para revisar cada um.'}
                   {MODO_DADOS === 'estatico' ? ' Esta é uma cópia estática, gerada na última atualização.' : ''}
                 </p>
-              </div>
+              </Cartao>
             </>
           )}
         </Carregado>
-        <section class="secao">
-          <span class="rotulo">Tema</span>
+        <Cartao titulo="Tema">
           <div class="filtros" role="group" aria-label="Tema">
             {(['sistema', 'light', 'dark'] as Tema[]).map((t) => (
               <button key={t} type="button" class="filtro" aria-pressed={tema === t} onClick={() => escolher(t)}>
@@ -95,7 +96,7 @@ export function TelaFontes() {
               </button>
             ))}
           </div>
-        </section>
+        </Cartao>
         <p class="pequeno">
           <a href={link.diagnostico()}>Diagnóstico das execuções, para desenvolvedores</a>
         </p>

@@ -1,4 +1,5 @@
 import { num } from '../formato'
+import { Barra } from './cartoes'
 import { ChipCargo, Foto } from './pecas'
 
 /** Uma linha do ranking: nome, número e barra proporcional ao maior. */
@@ -8,7 +9,7 @@ export interface Linha {
   foto?: string | null
 }
 
-/** Ranking com barra; com `foto` definida (mesmo null), a linha ganha a foto ou as iniciais. */
+/** Ranking com barra cinza (ranking é comparação, D50); com `foto` definida (mesmo null), a linha ganha a foto ou as iniciais. */
 export function Ranking({ linhas, vazio, limite }: { linhas: Linha[]; vazio: string; limite?: number }) {
   if (!linhas.length) return <p class="vazio">{vazio}</p>
   const max = linhas[0].n
@@ -22,7 +23,7 @@ export function Ranking({ linhas, vazio, limite }: { linhas: Linha[]; vazio: str
               <span class="titulo">{l.nome}{l.cargo && <> <ChipCargo cargo={l.cargo} /></>}{l.detalhe && <span class="apagado"> · {l.detalhe}</span>}</span>
               <span class="valor">{num(l.n)}</span>
             </span>
-            <div class="barra" aria-hidden="true"><i style={{ width: `${(l.n / max) * 100}%` }} /></div>
+            <Barra fracao={max > 0 ? l.n / max : 0} />
           </>
         )
         const conteudo = l.foto === undefined ? texto

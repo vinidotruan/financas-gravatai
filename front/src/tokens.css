@@ -1,5 +1,5 @@
-/* Variáveis de design do painel (D39). Visual sóbrio: base cinza neutra e cor só com motivo.
-   Cada cor tem uma função; o tema escuro redefine os mesmos nomes. Contraste de texto conferido nos dois
+/* Variáveis de design do painel (D39, D50). Visual sóbrio: base cinza neutra e cor só com motivo.
+   Cada cor tem uma função e o nome diz qual; o tema escuro redefine os mesmos nomes. Contraste de texto conferido nos dois
    temas (mínimo 4,5:1). Os componentes leem só daqui: nada de cor solta no estilo. */
 :root {
   /* neutros: tudo o que não precisa chamar atenção */
@@ -10,20 +10,16 @@
   --apagado: #5d636b;          /* texto de apoio: 6,1:1 */
   --neutro-suave: #edeef0;     /* chip neutro, trilho de barra, caixa vazia */
 
-  /* destaque: o número principal da tela, links, filtro ativo, barras de ranking */
-  --destaque: #0a7a52;         /* 5,4:1 */
-  --destaque-suave: #e6f2ee;
-
-  /* estados dos sinais: reservados, sempre com rótulo */
-  --alto: #b42318;
-  --alto-suave: #fde8e7;
-  --atencao: #b54708;
-  --atencao-suave: #fdefe3;
-  --baixo: #475467;
-  --baixo-suave: #eaecf0;
-
-  /* gráficos: paleta categórica validada para daltonismo; "outras" em cinza */
-  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s-outras: #8c939a;
+  /* cores com função (D50): cada cor responde a uma pergunta; fora dela, não aparece.
+     Interface (links, abas, filtros, botões) e o número grande usam --texto, não uma cor.
+     Valores testados em docs/decisoes.md (D50): contraste com o cartão acima de 3:1 nos dois temas. */
+  --dado-contexto: #8c939a;        /* cinza: comparação, os anos e itens que a frase não destaca, rankings */
+  --dado-foco: #2a78d6;            /* azul: o dado de que a frase fala (um ano, o valor atual) */
+  --dado-cumprido: #0a7a52;        /* verde: chegou ou foi cumprido (emenda transferida, mínimo atingido) */
+  --dado-cumprido-suave: #e6f2ee;
+  --limite-atencao: #b54708;       /* âmbar: perto do limite (alerta, prudencial, sinal de atenção) */
+  --limite-atencao-suave: #fdefe3;
+  --limite-maximo: #b42318;        /* vermelho: limite da lei. Nunca em barra nem ao lado de nome de pessoa ou empresa */
 
   /* escala de texto: seis tamanhos. A hierarquia vem do tamanho e do peso, não da cor */
   --t-mini: 12px;     /* chips, abas, legenda de gráfico */
@@ -39,6 +35,7 @@
   --e-3: 12px;
   --e-4: 16px;
   --e-5: 24px;
+  --e-6: 40px;        /* entre grupos de cartões */
 
   /* cantos: pequeno (barras, foco, legenda), médio (cartões, listas, avisos) e pílula (chips, filtros) */
   --raio-p: 4px;
@@ -50,25 +47,29 @@
   --f-texto: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --altura-abas: 62px;
+
+  /* movimento (D50): curto e só com função. Nada passa de 250 ms; sai rápido e freia no fim */
+  --dur-toque: 160ms;   /* resposta ao toque em botão e filtro */
+  --dur-rapida: 150ms;  /* troca de cor e de fundo */
+  --dur-media: 250ms;   /* abrir "Como foi calculado", barra que muda de tamanho */
+  --ease-saida: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --fundo: #141517; --superficie: #1c1e21; --linha: #2e3135; --texto: #ecedef; --apagado: #a2a7ae;
     --neutro-suave: #2a2d31;
-    --destaque: #3dd68c; --destaque-suave: #213830;
-    --alto: #f59a8f; --alto-suave: #3a1b19; --atencao: #f2b37a; --atencao-suave: #3a2614;
-    --baixo: #b3bccb; --baixo-suave: #262b33;
-    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s-outras: #6b7178;
+    --dado-contexto: #6b7178; --dado-foco: #5b9df0;
+    --dado-cumprido: #3dd68c; --dado-cumprido-suave: #213830;
+    --limite-atencao: #f2b37a; --limite-atencao-suave: #3a2614; --limite-maximo: #f59a8f;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --fundo: #141517; --superficie: #1c1e21; --linha: #2e3135; --texto: #ecedef; --apagado: #a2a7ae;
   --neutro-suave: #2a2d31;
-  --destaque: #3dd68c; --destaque-suave: #213830;
-  --alto: #f59a8f; --alto-suave: #3a1b19; --atencao: #f2b37a; --atencao-suave: #3a2614;
-  --baixo: #b3bccb; --baixo-suave: #262b33;
-  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s-outras: #6b7178;
+  --dado-contexto: #6b7178; --dado-foco: #5b9df0;
+  --dado-cumprido: #3dd68c; --dado-cumprido-suave: #213830;
+  --limite-atencao: #f2b37a; --limite-atencao-suave: #3a2614; --limite-maximo: #f59a8f;
   color-scheme: dark;
 }

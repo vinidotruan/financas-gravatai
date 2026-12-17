@@ -295,6 +295,9 @@ cor de outra. Ao lado, dois cartões com o indicado por cargo (deputados federai
 **Alternativas.** Barras ordenadas mostrariam as 13 áreas sem agrupar e comparariam melhor valores
 próximos; o Ruan preferiu a pizza, mais fácil de ler de relance.
 
+**17/12/2026.** A D50, ainda proposta, troca a pizza por barras com as 13 áreas. Se o Ruan aprovar, esta
+decisão fica substituída nesse ponto; as categorias da fonte e a regra de não dividir valor continuam.
+
 ### D39 · Design system no Storybook, visual sóbrio · 19/11/2026 · vale
 
 **Decisão.** Os componentes de `front/src/componentes` e os fundamentos (cores, tipografia, cartões)
@@ -903,6 +906,173 @@ do declarado. O andamento bimestre a bimestre dentro do ano.
 **Onde está.** `ANEXOS_RREO` em `slf/coletores/siconfi.py`; `core.minimo_legal` em `slf/core.sql` (e no
 pacote público, `slf/pacote.py`); `Consulta._minimos` em `slf/consultas.py`, no campo `contas.minimos`;
 `Minimos` em `front/src/telas/contas.tsx`; testes em `tests/test_pipeline.py` e `tests/test_api.py`.
+
+### D50 · Regra única das telas: cartão, gráfico, cor, lista e espaço · 17/12/2026 · em aberto (proposta: vale no código local, aguarda o ok do Ruan para publicar)
+
+**Problema.** O Ruan olhou o site e disse que faltava coesão ("parece que o projeto não tem coesão de
+frontend") e que faltava sentido nas cores ("falta semântica nas cores"; "utilize estudos, não achismos,
+cite fontes bibliográficas"). A conferência das telas no ar confirmou cinco pontos: 1) o texto dentro dos
+gráficos crescia com a largura da tela, porque o SVG era esticado; 2) a pergunta do cartão usava o estilo
+de legenda (13 px, cinza), menor do que a resposta; 3) o verde era ao mesmo tempo link, filtro ativo,
+número grande, barra e "chegou"; 4) o mesmo tipo de dado tinha desenhos diferentes (pizza em Emendas,
+barras no Início e em Contas; listas soltas numa tela e dentro de cartão na outra; título ora dentro, ora
+fora do cartão); 5) a linha de referência passava por cima dos números. O Início empilhava 13 blocos
+do mesmo peso. Só a skill `impeccable` tinha sido usada; `emil-design-eng` e `transitions-dev`, não.
+
+**Decisão.** Uma regra só, aplicada pelos componentes compartilhados, sem exceção por tela.
+
+1. **Cartão.** Todo bloco é um `Cartao` com as mesmas partes, na mesma ordem: título dentro do cartão
+   (Archivo 17 px, peso 600), controles que mudam só aquele cartão, resposta (frase ou número grande),
+   gráfico ou lista, nota em cinza, "Como foi calculado" e link para o detalhe. Controle que muda a tela
+   inteira (ano, busca, ordem) fica fora, no topo da tela.
+2. **Lista e tabela.** Sempre dentro de um cartão com título, de borda a borda, com uma linha entre os
+   itens. Em cada linha: nome à esquerda, número à direita, apoio em cinza embaixo.
+3. **Grupos e espaço.** Tela com muitos cartões junta por assunto em `Grupo`, com título de 22 px. Entre
+   cartões do mesmo grupo, 16 px. Entre grupos, 40 px acima do título e 12 px abaixo. O Início ficou com
+   cinco grupos (pagamentos a empresas, para onde foi o dinheiro, emendas, pedidos, contas) e Contas com
+   três (para onde foi o dinheiro, mínimos da lei, gasto com pessoal). A ordem dos blocos não mudou.
+4. **Qual gráfico.** Ano a ano: colunas (`ColunasAno`). Partes de um todo e rankings: barras horizontais
+   da maior para a menor, com o valor escrito. Quanto de um todo chegou: barra de progresso. Valor contra
+   limites da lei: medidor e série com as linhas dos limites. Pizza não entra: a de Emendas por área virou
+   barras, com as 13 áreas da fonte e a parte de cada uma (isto troca a escolha da D36; ver "Ficou para o
+   Ruan decidir").
+5. **Texto do gráfico.** O gráfico é desenhado na largura real do cartão, então o texto segue a escala do
+   site em qualquer tela: 12 px. Quando o valor não cabe na coluna, a letra diminui até o piso de
+   9,5 px. Medido em 360 px: nos três gráficos com cinco colunas e valor em reais (total pago a
+   empresas no Início, emendas por ano, gasto de uma área em Contas) o valor fica em 9,5 ou 10 px; em
+   todos os outros, 12 px. O ano fica sempre em 12 px e a nota do ano parcial em 10,5 ou 11 px.
+6. **Linha de referência.** A legenda da linha (nome e valor) fica fora do desenho, acima dele. O número
+   de uma coluna que cairia em cima da linha sobe para cima dela.
+7. **Cor.** Cada cor responde a uma pergunta e não aparece fora dela (tabela abaixo). Links, abas,
+   filtros, botões e o número grande usam a cor do texto: link com sublinhado, filtro ativo com fundo
+   invertido, aba ativa em negrito com traço. Sem destaque na frase, todas as colunas ficam cinza (antes,
+   `forte = destaque === undefined || ...` pintava todas). Todo gráfico com mais de uma cor tem legenda
+   curta, e todo limite tem nome, valor e traço próprio.
+8. **Movimento.** Discreto e com motivo: o botão encolhe a 0,97 ao toque (160 ms); cor de filtro, aba e
+   link troca em 150 ms; a barra cresce e o "Como foi calculado" abre em 250 ms, pela altura da grade,
+   sem medir nada. Curva de saída `cubic-bezier(0.23, 1, 0.32, 1)`; nada de `transition: all`; realce de
+   mouse só em aparelho com mouse. Com `prefers-reduced-motion`, o movimento some e fica só a troca de
+   cor e de opacidade. Nenhuma biblioteca nova.
+
+**O que cada cor diz.**
+
+| Cor | Variável | Significa | Onde | Onde nunca |
+|---|---|---|---|---|
+| Cinza | `--dado-contexto` | comparação | anos e itens que a frase não destaca; rankings | |
+| Azul | `--dado-foco` | o dado de que a frase fala | um ano, o valor atual | interface, categorias |
+| Verde | `--dado-cumprido` | chegou ou foi cumprido | emenda transferida; número declarado igual ou acima do mínimo da lei | pagamento comum, pedidos, links, número grande |
+| Âmbar | `--limite-atencao` | perto do limite | linhas de alerta e prudencial; sinal de atenção | decoração |
+| Vermelho | `--limite-maximo` | limite da lei | linha do máximo; sinal alto | barra; tela com nome de pessoa ou empresa |
+
+Valores (claro / escuro): cinza `#8c939a` / `#6b7178`, azul `#2a78d6` / `#5b9df0`, verde `#0a7a52` /
+`#3dd68c`, âmbar `#b54708` / `#f2b37a`, vermelho `#b42318` / `#f59a8f`.
+
+**O que os estudos sustentam.**
+
+1. Destacar só o que importa, com uma cor, junto com título e anotação, melhorou a lembrança do padrão.
+   Os autores testaram o conjunto, não a cor sozinha. [1]
+2. Verde e vermelho já têm sentido: em testes de tempo de reação, vermelho ligou-se a fracasso e a
+   palavras negativas; verde, a palavras de sucesso. [2]
+3. Vermelho em dado financeiro muda a decisão de quem lê (oito experimentos; efeito fraco na China e
+   ausente em daltônicos; azul e amarelo não causaram o mesmo). O contexto era investimento, não gasto
+   público. [3] Por isso o vermelho fica só no limite da lei e nunca em barra nem em nome.
+4. O sentido de uma cor vem do conjunto de cores e conceitos do mesmo sistema. [4] [5] Que por isso a
+   mesma cor não pode trocar de função entre telas é inferência nossa, não resultado dos artigos.
+5. Cor que combina com o conceito acelera a leitura, comparada com uma paleta padrão. [6]
+6. Posição e comprimento são lidos com mais precisão do que ângulo e área: barra no lugar de pizza. [7]
+7. Cor nunca sozinha: cerca de 8% dos homens e 0,4% das mulheres de origem europeia têm deficiência
+   vermelho-verde. [8] A WCAG 2.2 proíbe cor como único meio de informar (1.4.1) e pede contraste de 3:1
+   em gráficos (1.4.11). [9]
+
+**Teste nas nossas cores.** `python3 scripts/teste-cores.py` (só biblioteca padrão): contraste WCAG de
+cada cor com o cartão e distância entre cada par em OKLab (x100), na visão normal e nas simulações de
+protanopia, deuteranopia e tritanopia de Machado et al. [10].
+
+- Contraste com o cartão: todas acima de 3:1 nos dois temas. O menor é o cinza no claro, 3,1.
+- Azul e cinza: 15 a 20 na visão normal, protanopia e deuteranopia; 11 (claro) e 18 (escuro) em
+  tritanopia.
+- Verde e vermelho no tema escuro: 25 na visão normal e **1** em deuteranopia. Ficam iguais.
+- Âmbar e vermelho: 3 a 8 em todos os casos. Próximos até na visão normal.
+
+Consequência: verde nunca se distingue de vermelho ou âmbar só pela cor. Todo limite tem nome e valor
+escritos e traço próprio (alerta pontilhado, prudencial tracejado, máximo contínuo e mais grosso).
+
+**O que os estudos não provam.** Que azul seja "a" cor certa para o destaque: é escolha do projeto, que
+passou no teste e não é a cor do efeito descrito em [3]. Nada foi medido com moradores de São Leopoldo
+nem com dados do Brasil. Os efeitos do vermelho sobre desempenho intelectual têm replicações que
+falharam e não foram usados. Dos artigos [1] a [8] e [10] foram lidos os resumos, não os textos
+completos; a [9] foi lida na fonte.
+
+**Casos que a regra de cores não cobria, e como ficaram.**
+
+- Situação de pedido ("Encaminha para pauta") e status da revisão ("novo", "descartado"): texto e chip
+  neutros, sem cor. O painel não sabe se o pedido foi atendido.
+- Chip de contrato ("emergencial", "sem licitação"): neutro. O sinal é que diz se há ponto de atenção.
+- Estado do sistema no Diagnóstico e em Fontes: "ok" verde (a coleta chegou), "aviso", "com problemas"
+  e "sem coleta" âmbar, "falhou" e "erro" em chip invertido, sem vermelho. Vermelho é só limite da lei.
+- Severidade do sinal: texto âmbar (atenção) ou vermelho (alto) só na lista de regras e na tela da regra.
+  Na tela de um caso, que traz nome de empresa ou de pessoa, a severidade aparece sem cor.
+- Passos do rastro da emenda: anel cheio na cor do texto quando a fonte confirma, anel tracejado cinza
+  quando a ligação é incerta. A forma diz, não a cor.
+- Avisos: fundo cinza. Erro de carregamento: o mesmo fundo com contorno de 1 px.
+- Mínimos da lei (D49): a coluna verde diz só "declarado igual ou acima do mínimo", com legenda. Quem
+  julga o cumprimento continua sendo o TCE-RS.
+
+**O que cada skill trouxe.** `impeccable`: a anatomia única do cartão, a hierarquia por tamanho e peso
+(título maior que a legenda), os grupos com mais espaço entre assuntos do que dentro deles, o fim da
+faixa colorida na lateral de cartão e das listas soltas. `emil-design-eng`: movimento só com motivo,
+toque a 0,97, curva de saída, nada de `transition: all`, realce de mouse só com mouse. `transitions-dev`:
+o abre e fecha do "Como foi calculado" pela grade, os tempos de 150 e 250 ms e o corte de movimento com
+`prefers-reduced-motion`.
+
+**Conferência.** Em 360 px, nos dois temas, pelo caminho de toques a partir do Início: as seis abas,
+todos os filtros de ano, os seletores de tema e de área, "Valor pago" e "Parte do total", os links
+internos do Início e as telas de detalhe (emenda, parlamentar, fornecedor, vereador, regra, caso, Fontes
+e Diagnóstico). Nenhuma rolagem lateral, nenhum texto de gráfico sobreposto ou fora do desenho, nenhum
+número cortado pela linha de referência, nenhuma lista fora de cartão. Dados, contas e textos das frases
+não mudaram; dois textos de estado vazio são novos ("Ainda não há anos completos desta área para
+comparar." e "Sem contrato no PNCP.").
+
+**Ficou para o Ruan decidir.** 1) A pizza de Emendas por área (D36, que ele preferiu) virou barras: se
+ele quiser a pizza de volta, a D36 volta a valer nesse ponto. 2) O número grande perdeu a cor de destaque
+da D39. 3) Publicar: nada foi enviado ao site.
+
+**Ficou de fora.** Medir a leitura com pessoas. Animar a troca de número. Ler os artigos completos.
+
+**Onde está.** Variáveis em `front/src/tokens.css`; estilos em `front/src/estilo.css`; `Cartao`, `Grupo`,
+`Numeros`, `Barra`, `BarrasValor` e `Detalhe` em `front/src/componentes/cartoes.tsx`; `Legenda` em
+`componentes/legenda.tsx`; `ColunasAno` e `BlocoPadrao` em `componentes/padrao.tsx`; `useLargura` em
+`componentes/largura.ts`; `AreasEmendas` em `componentes/graficos.tsx`; `MedidorLRF` em
+`componentes/medidor.tsx`. No Storybook: "Fundamentos/Regra" e "Fundamentos". Teste das cores em
+`scripts/teste-cores.py`.
+
+**Referências.**
+
+1. AJANI, K. et al. Declutter and Focus: Empirically Evaluating Design Guidelines for Effective Data
+   Communication. IEEE Transactions on Visualization and Computer Graphics, v. 28, n. 10, p. 3351-3364,
+   2022. https://doi.org/10.1109/TVCG.2021.3068337
+2. MOLLER, A. C.; ELLIOT, A. J.; MAIER, M. A. Basic hue-meaning associations. Emotion, v. 9, n. 6,
+   p. 898-902, 2009. https://doi.org/10.1037/a0017811
+3. BAZLEY, W. J.; CRONQVIST, H.; MORMANN, M. Visual Finance: The Pervasive Effects of Red on Investor
+   Behavior. Management Science, v. 67, n. 9, p. 5616-5641, 2021. https://doi.org/10.1287/mnsc.2020.3747
+4. SCHLOSS, K. B. et al. Color inference in visual communication: the meaning of colors in recycling.
+   Cognitive Research: Principles and Implications, v. 3, art. 5, 2018.
+   https://doi.org/10.1186/s41235-018-0090-y
+5. MUKHERJEE, K. et al. Context Matters: A Theory of Semantic Discriminability for Perceptual Encoding
+   Systems. IEEE Transactions on Visualization and Computer Graphics, v. 28, n. 1, p. 697-706, 2022.
+   https://doi.org/10.1109/TVCG.2021.3114780
+6. LIN, S. et al. Selecting Semantically-Resonant Colors for Data Visualization. Computer Graphics
+   Forum, v. 32, n. 3, p. 401-410, 2013. https://doi.org/10.1111/cgf.12127
+7. CLEVELAND, W. S.; MCGILL, R. Graphical Perception: Theory, Experimentation, and Application to the
+   Development of Graphical Methods. Journal of the American Statistical Association, v. 79, n. 387,
+   p. 531-554, 1984. https://doi.org/10.1080/01621459.1984.10478080
+8. BIRCH, J. Worldwide prevalence of red-green color deficiency. Journal of the Optical Society of
+   America A, v. 29, n. 3, p. 313-320, 2012. https://doi.org/10.1364/JOSAA.29.000313
+9. W3C. Web Content Accessibility Guidelines (WCAG) 2.2, critérios 1.4.1 e 1.4.11.
+   https://www.w3.org/TR/WCAG22/
+10. MACHADO, G. M.; OLIVEIRA, M. M.; FERNANDES, L. A. F. A Physiologically-based Model for Simulation of
+    Color Vision Deficiency. IEEE Transactions on Visualization and Computer Graphics, v. 15, n. 6,
+    p. 1291-1298, 2009. https://doi.org/10.1109/TVCG.2009.113
 
 ---
 

@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks'
+import { Barra, Cartao, Detalhe } from '../componentes/cartoes'
 import { useCarregar } from '../componentes/carregar'
-import { CargosEmendas, PizzaAreas } from '../componentes/graficos'
+import { AreasEmendas, CargosEmendas } from '../componentes/graficos'
 import { BlocoPadrao, ColunasAno, type PontoAno } from '../componentes/padrao'
 import { Carregado, ChipCargo, ChipsFonte, Fontes, ListaSinais, Rodape, Topo } from '../componentes/pecas'
 import { dados } from '../dados'
@@ -35,17 +36,20 @@ function fraseChegou(pontos: PontoAno[], ano: number | 'todos'): string {
     + (anterior ? ` Das de ${anterior.ano}, ${parte(anterior)}.` : '')
 }
 
-function CartaoEmenda({ e }: { e: Emenda }) {
+/** Uma emenda na lista: a barra verde é o que já foi transferido do valor indicado. */
+function LinhaEmenda({ e }: { e: Emenda }) {
   return (
-    <a class="cartao" href={link.emenda(e.codigo_emenda)}>
-      <span class="linha-topo"><span class="mono"><strong>{e.codigo}</strong></span><span class="valor">{brlCurto(e.indicado)}</span></span>
-      <span class="apagado pequeno">{e.parlamentar} <ChipCargo cargo={e.cargo} /> · {e.ano} · {e.planos} {e.planos === 1 ? 'plano' : 'planos'}</span>
-      <div class="barra" aria-hidden="true"><i style={{ width: `${fracao(e.transferido, e.indicado) * 100}%` }} /></div>
-      <span class="pequeno">
-        {e.transferido ? <>{brlCurto(e.transferido)} transferidos ({pct(fracao(e.transferido, e.indicado))})</> : 'Nada transferido ainda'}
-        {e.executado_relatorio != null && <span class="apagado"> · {brlCurto(e.executado_relatorio)} executados no relatório</span>}
-      </span>
-    </a>
+    <li>
+      <a href={link.emenda(e.codigo_emenda)}>
+        <span class="linha-topo"><span class="mono"><strong>{e.codigo}</strong></span><span class="valor">{brlCurto(e.indicado)}</span></span>
+        <span class="apagado pequeno">{e.parlamentar} <ChipCargo cargo={e.cargo} /> · {e.ano} · {e.planos} {e.planos === 1 ? 'plano' : 'planos'}</span>
+        <Barra fracao={fracao(e.transferido, e.indicado)} cumprido />
+        <span class="pequeno">
+          {e.transferido ? <>{brlCurto(e.transferido)} transferidos ({pct(fracao(e.transferido, e.indicado))})</> : 'Nada transferido ainda'}
+          {e.executado_relatorio != null && <span class="apagado"> · {brlCurto(e.executado_relatorio)} executados no relatório</span>}
+        </span>
+      </a>
+    </li>
   )
 }
 
@@ -72,11 +76,10 @@ export function TelaEmendas() {
                     <button key={a} type="button" class="filtro mono" aria-pressed={ano === a} onClick={() => setAno(a)}>{a}</button>
                   ))}
                 </div>
-                <div class="cartao">
-                  <span class="rotulo">Indicado para a cidade{ano === 'todos' ? '' : ` em ${ano}`}</span>
+                <Cartao titulo={`Indicado para a cidade${ano === 'todos' ? '' : ` em ${ano}`}`}>
                   <span class="valor-grande">{brlCurto(indicado)}</span>
-                  <span class="apagado pequeno">{brlCurto(transferido)} já transferidos, em {num(planos)} {planos === 1 ? 'plano' : 'planos'}</span>
-                </div>
+                  <p class="apagado pequeno">{brlCurto(transferido)} já transferidos, em {num(planos)} {planos === 1 ? 'plano' : 'planos'}</p>
+                </Cartao>
                 {pontos.length > 0 && (
                   <BlocoPadrao pergunta="Quanto das emendas de cada ano já chegou?" mudou={fraseChegou(pontos, ano)}
                     metodo={<>
@@ -84,20 +87,21 @@ export function TelaEmendas() {
                       <p>Emenda recente costuma ter menos transferido porque o repasse leva meses. Por isso a diferença entre os anos não mede atraso.</p>
                     </>}>
                     <ColunasAno pontos={pontos} formato={brlCurto} rotuloValor="Indicado" rotuloParte="transferido"
-                      destaque={ano === 'todos' ? undefined : ano} />
+                      destaque={ano === 'todos' ? undefined : ano} rotuloDestaque="o ano escolhido no filtro" />
                   </BlocoPadrao>
                 )}
-                <section class="secao">
-                  <span class="rotulo">Indicado por área</span>
-                  <PizzaAreas emendas={filtradas} todas={lista} />
-                  <span class="pequeno apagado">A área é a função do orçamento que o plano de ação informa no Transferegov.</span>
-                </section>
-                <section class="secao">
-                  <span class="rotulo">Indicado por cargo</span>
+                <Cartao titulo="Indicado por área">
+                  <AreasEmendas emendas={filtradas} />
+                  <p class="apagado pequeno">A área é a função do orçamento que o plano de ação informa no Transferegov.</p>
+                </Cartao>
+                <Cartao titulo="Indicado por cargo">
                   <CargosEmendas emendas={filtradas} />
-                </section>
-                <span class="rotulo">Emendas</span>
-                {filtradas.map((e) => <CartaoEmenda key={e.codigo_emenda} e={e} />)}
+                </Cartao>
+                <Cartao titulo="Emendas">
+                  <ul class="lista">
+                    {filtradas.map((e) => <LinhaEmenda key={e.codigo_emenda} e={e} />)}
+                  </ul>
+                </Cartao>
               </>
             )
           }}
@@ -108,10 +112,11 @@ export function TelaEmendas() {
   )
 }
 
-function CartaoPlano({ p, metas }: { p: Plano; metas: Rastro['metas'] }) {
+/** Um plano de ação da emenda. Todos ficam no mesmo cartão, separados por um fio. */
+function ParteDoPlano({ p, metas }: { p: Plano; metas: Rastro['metas'] }) {
   const doPlano = metas.filter((m) => m.id_plano_acao === p.id_plano_acao)
   return (
-    <div class="cartao">
+    <div class="parte">
       <span class="linha-topo"><span class="mono pequeno">{p.codigo_plano}</span><span class="valor">{brl(p.valor_indicado)}</span></span>
       <dl class="kv">
         <dt>Situação do plano de ação</dt><dd>{p.situacao}{p.motivo_impedimento ? ` (${p.motivo_impedimento})` : ''}</dd>
@@ -126,12 +131,11 @@ function CartaoPlano({ p, metas }: { p: Plano; metas: Rastro['metas'] }) {
         {p.transferido > 0 && <><dt>Prazo do relatório parcial</dt><dd class="num">{data(p.prazo_relatorio_parcial)}</dd></>}
       </dl>
       {doPlano.length > 0 && (
-        <details>
-          <summary class="pequeno">{doPlano.length} {doPlano.length === 1 ? 'meta' : 'metas'} · {doPlano[0].objeto}</summary>
-          <ul class="pequeno">
+        <Detalhe resumo={`${doPlano.length} ${doPlano.length === 1 ? 'meta' : 'metas'} · ${doPlano[0].objeto}`}>
+          <ul>
             {doPlano.map((m, i) => <li key={i}>{m.nome_meta}{m.desc_meta ? `: ${m.desc_meta}` : ''}</li>)}
           </ul>
-        </details>
+        </Detalhe>
       )}
     </div>
   )
@@ -149,8 +153,7 @@ export function TelaRastro({ codigo }: { codigo: string }) {
               sub={<><a href={link.parlamentar(r.parlamentar.codigo)}>{r.parlamentar.nome}</a> <ChipCargo cargo={r.parlamentar.cargo} /></>}
               volta={link.emendas()} />
             <main class="conteudo">
-              <section class="secao">
-                <span class="rotulo">O valor em cada fonte</span>
+              <Cartao titulo="O valor em cada fonte">
                 <ul class="lista">
                   {r.valores.map((v) => (
                     <li key={v.etapa}>
@@ -167,10 +170,9 @@ export function TelaRastro({ codigo }: { codigo: string }) {
                     </li>
                   ))}
                 </ul>
-              </section>
+              </Cartao>
 
-              <section class="secao">
-                <span class="rotulo">Rastro</span>
+              <Cartao titulo="Rastro">
                 <ol class="passos">
                   <li class="passo">
                     <span class="ponto">1</span>
@@ -208,17 +210,15 @@ export function TelaRastro({ codigo }: { codigo: string }) {
                     </div>
                   </li>
                 </ol>
-              </section>
+              </Cartao>
 
-              <section class="secao">
-                <span class="rotulo">{r.planos.length === 1 ? 'Plano de ação' : 'Planos de ação'}</span>
-                {r.planos.map((p) => <CartaoPlano key={p.id_plano_acao} p={p} metas={r.metas} />)}
-              </section>
+              <Cartao titulo={r.planos.length === 1 ? 'Plano de ação' : 'Planos de ação'}>
+                {r.planos.map((p) => <ParteDoPlano key={p.id_plano_acao} p={p} metas={r.metas} />)}
+              </Cartao>
 
-              <section class="secao">
-                <span class="rotulo">Sinais ligados</span>
+              <Cartao titulo="Sinais ligados">
                 <ListaSinais sinais={r.sinais} vazio="Nenhum sinal nesta emenda." />
-              </section>
+              </Cartao>
               <Fontes fontes={r.fontes} />
               <Rodape />
             </main>

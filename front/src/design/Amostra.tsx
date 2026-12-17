@@ -24,8 +24,8 @@ export function Amostra({ token, nota }: { token: string; nota?: string }) {
 
 export function Grupo({ titulo, children }: { titulo: string; children: preact.ComponentChildren }) {
   return (
-    <section class="secao" style={{ marginBottom: '20px' }}>
-      <span class="rotulo">{titulo}</span>
+    <section style={{ display: 'grid', gap: '12px', marginBottom: '24px' }}>
+      <h2 class="titulo-cartao">{titulo}</h2>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px' }}>{children}</div>
     </section>
   )

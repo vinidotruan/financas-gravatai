@@ -1,5 +1,6 @@
 import { Fragment } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
+import { Cartao } from '../componentes/cartoes'
 import { useCarregar } from '../componentes/carregar'
 import { Carregado, ChipSeveridade, ChipStatus, Fontes, Rodape, Topo } from '../componentes/pecas'
 import { dados, podeRevisar, revisar } from '../dados'
@@ -13,22 +14,19 @@ function Evidencia({ s }: { s: SinalDetalhe }) {
   const linhas = Object.entries(s.evidencia).filter(([campo, v]) => CAMPOS[campo] !== null && v != null && v !== '')
   if (!linhas.length) return null
   return (
-    <section class="secao">
-      <span class="rotulo">Evidência</span>
-      <div class="cartao">
-        <dl class="kv">
-          {linhas.map(([campo, v]) => {
-            const [rotulo, fmt] = CAMPOS[campo] ?? [campo.replace(/_/g, ' '), 'texto']
-            return (
-              <Fragment key={campo}>
-                <dt>{rotulo}</dt>
-                <dd class={fmt === 'texto' || fmt === 'frase' ? '' : 'num'}>{formatar(v, fmt)}</dd>
-              </Fragment>
-            )
-          })}
-        </dl>
-      </div>
-    </section>
+    <Cartao titulo="Evidência">
+      <dl class="kv">
+        {linhas.map(([campo, v]) => {
+          const [rotulo, fmt] = CAMPOS[campo] ?? [campo.replace(/_/g, ' '), 'texto']
+          return (
+            <Fragment key={campo}>
+              <dt>{rotulo}</dt>
+              <dd class={fmt === 'texto' || fmt === 'frase' ? '' : 'num'}>{formatar(v, fmt)}</dd>
+            </Fragment>
+          )
+        })}
+      </dl>
+    </Cartao>
   )
 }
 
@@ -36,8 +34,7 @@ function Ligacoes({ s }: { s: SinalDetalhe }) {
   const { emenda, contratos } = s.ligacoes
   if (!emenda && !contratos?.length) return null
   return (
-    <section class="secao">
-      <span class="rotulo">Seguir</span>
+    <Cartao titulo="Seguir">
       {emenda && <a class="botao cheio" href={link.emenda(emenda)}>Seguir o rastro da emenda</a>}
       {contratos?.length ? (
         <ul class="lista">
@@ -60,7 +57,7 @@ function Ligacoes({ s }: { s: SinalDetalhe }) {
           })}
         </ul>
       ) : null}
-    </section>
+    </Cartao>
   )
 }
 
@@ -86,8 +83,8 @@ function Revisao({ s }: { s: SinalDetalhe }) {
   }
 
   return (
-    <form class="secao" onSubmit={salvar}>
-      <span class="rotulo">Sua revisão</span>
+    <Cartao titulo="Sua revisão">
+    <form class="revisao" onSubmit={salvar}>
       <div class="status-opcoes" role="group" aria-label="Status">
         {STATUS.map((st) => (
           <button key={st} type="button" aria-pressed={status === st} onClick={() => { setStatus(st); setEstado('parado') }}>
@@ -107,6 +104,7 @@ function Revisao({ s }: { s: SinalDetalhe }) {
         Só sinais confirmados ou encaminhados aparecem no modo público. Descartado volta a novo se o valor mudar.
       </p>
     </form>
+    </Cartao>
   )
 }
 
@@ -126,51 +124,50 @@ export function TelaSinal({ id }: { id: string }) {
               {!s.ativo && <span class="chip">não aparece mais nos dados</span>}
             </div>
 
-            <div class="cartao">
-              <span class="rotulo">O que foi visto</span>
+            <Cartao titulo="O que foi visto">
               <p>{s.resumo ? preencher(s.resumo, s.evidencia) : s.titulo}</p>
               {s.observado && s.valor_observado != null && (
                 <div class="bloco">
-                  <span class="apagado pequeno">{s.observado.rotulo}</span>
+                  <span class="rotulo">{s.observado.rotulo}</span>
                   <span class="valor-grande">{formatar(s.valor_observado, s.observado.formato)}</span>
                 </div>
               )}
-            </div>
+            </Cartao>
 
-            <div class="aviso info">
-              <span class="rotulo">Pode ser normal se</span>
+            <Cartao suave titulo="Pode ser normal se">
               <p>{s.pode_ser_normal_se}</p>
-            </div>
+            </Cartao>
 
             <Evidencia s={s} />
 
-            <section class="secao">
-              <span class="rotulo">Regra</span>
-              <a class="cartao" href={link.regra(s.regra_id)}>
-                <span class="linha-topo"><strong>{s.nome}</strong><span class="mono apagado pequeno">{s.regra_id} v{s.regra_versao}</span></span>
-                <ChipSeveridade severidade={s.severidade} area={s.area} />
-                <p class="pequeno">{frase(s.limiar)}</p>
-                <p class="apagado pequeno">{s.base_legal}</p>
-              </a>
+            <Cartao titulo="Regra">
+              <ul class="lista">
+                <li>
+                  <a href={link.regra(s.regra_id)}>
+                    <span class="linha-topo"><span class="titulo">{s.nome}</span><span class="mono apagado pequeno">{s.regra_id} v{s.regra_versao}</span></span>
+                    {/* sem cor: esta tela é de um caso, com o nome de uma empresa ou pessoa no título (D50) */}
+                    <ChipSeveridade severidade={s.severidade} area={s.area} semCor />
+                    <span class="pequeno">{frase(s.limiar)}</span>
+                    <span class="apagado pequeno">{s.base_legal}</span>
+                  </a>
+                </li>
+              </ul>
               <div class="bloco"><span class="rotulo">Como verificar</span><p>{s.como_verificar}</p></div>
-            </section>
+            </Cartao>
 
             <Ligacoes s={s} />
 
-            <section class="secao">
-              <span class="rotulo">Datas</span>
-              <div class="cartao">
-                <dl class="kv">
-                  <dt>Data do fato</dt><dd class="num">{data(s.quando)}</dd>
-                  <dt>Visto pela primeira vez</dt><dd class="num">{data(s.primeira_vez)}</dd>
-                  <dt>Visto por último</dt><dd class="num">{data(s.ultima_vez)}</dd>
-                </dl>
-              </div>
-            </section>
+            <Cartao titulo="Datas">
+              <dl class="kv">
+                <dt>Data do fato</dt><dd class="num">{data(s.quando)}</dd>
+                <dt>Visto pela primeira vez</dt><dd class="num">{data(s.primeira_vez)}</dd>
+                <dt>Visto por último</dt><dd class="num">{data(s.ultima_vez)}</dd>
+              </dl>
+            </Cartao>
 
             <Fontes fontes={s.fontes} />
             {revisavel && <Revisao s={s} />}
-            {!revisavel && s.nota && <div class="bloco"><span class="rotulo">Nota</span><p>{s.nota}</p></div>}
+            {!revisavel && s.nota && <Cartao titulo="Nota"><p>{s.nota}</p></Cartao>}
             <Rodape />
           </main>
         </>

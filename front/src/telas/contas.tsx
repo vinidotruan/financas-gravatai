@@ -1,6 +1,8 @@
 import { useState } from 'preact/hooks'
 import { useCarregar } from '../componentes/carregar'
-import { BarrasValor, CartaoPergunta } from '../componentes/cartoes'
+import { BarrasValor, Cartao, CartaoPergunta, Grupo } from '../componentes/cartoes'
+import { useLargura } from '../componentes/largura'
+import { Legenda } from '../componentes/legenda'
 import { MedidorLRF } from '../componentes/medidor'
 import { BlocoPadrao, ColunasAno } from '../componentes/padrao'
 import { Carregado, Fontes, Rodape, Topo } from '../componentes/pecas'
@@ -45,6 +47,22 @@ function Areas({ a }: { a: AreasGasto }) {
     : frasePadrao(area.parte, completos.map((x) => ({ ano: x.ano, valor: x.pct })), um,
       (v) => `${v} do que a prefeitura pagou no ano foi para ${naFrase}`)
 
+  const pergunta = modo === 'valor' ? `${area.funcao}: quanto a prefeitura pagou por ano?` : `${area.funcao}: que parte do total do ano?`
+  // o seletor e o filtro mudam só este cartão, então ficam dentro dele, logo abaixo da pergunta (D50)
+  const controles = (
+    <>
+      <label class="rotulo" for="area">Compare uma área ano a ano</label>
+      <select id="area" class="seletor" value={area.funcao}
+        onChange={(e) => setEscolhida((e.target as HTMLSelectElement).value)}>
+        {a.areas.map((x) => <option key={x.funcao} value={x.funcao}>{x.funcao}</option>)}
+      </select>
+      <div class="filtros" role="group" aria-label="O que comparar">
+        <button type="button" class="filtro" aria-pressed={modo === 'valor'} onClick={() => setModo('valor')}>Valor pago</button>
+        <button type="button" class="filtro" aria-pressed={modo === 'parte'} onClick={() => setModo('parte')}>Parte do total</button>
+      </div>
+    </>
+  )
+
   return (
     <>
       {a.ano != null && (
@@ -55,21 +73,8 @@ function Areas({ a }: { a: AreasGasto }) {
           </p>
         </CartaoPergunta>
       )}
-      <div class="secao">
-        <label class="rotulo" for="area">Compare uma área ano a ano</label>
-        <select id="area" class="seletor" value={area.funcao}
-          onChange={(e) => setEscolhida((e.target as HTMLSelectElement).value)}>
-          {a.areas.map((x) => <option key={x.funcao} value={x.funcao}>{x.funcao}</option>)}
-        </select>
-        <div class="filtros" role="group" aria-label="O que comparar">
-          <button type="button" class="filtro" aria-pressed={modo === 'valor'} onClick={() => setModo('valor')}>Valor pago</button>
-          <button type="button" class="filtro" aria-pressed={modo === 'parte'} onClick={() => setModo('parte')}>Parte do total</button>
-        </div>
-      </div>
-      {frase && (
-        <BlocoPadrao
-          pergunta={modo === 'valor' ? `${area.funcao}: quanto a prefeitura pagou por ano?` : `${area.funcao}: que parte do total do ano?`}
-          mudou={frase}
+      {frase ? (
+        <BlocoPadrao pergunta={pergunta} mudou={frase} controles={controles}
           metodo={<>
             <p>
               A área é a função orçamentária que a própria prefeitura informa ao TCE-RS em cada pagamento
@@ -96,6 +101,10 @@ function Areas({ a }: { a: AreasGasto }) {
             : <ColunasAno compacto formato={um} rotuloValor={`Parte de ${area.funcao} no total pago`} destaque={area.parte.destaque?.ano}
               pontos={area.anos.filter((x) => x.pct != null).map((x) => ({ ano: x.ano, valor: x.pct as number, parcial: parcial(x.ano) }))} />}
         </BlocoPadrao>
+      ) : (
+        <Cartao titulo={pergunta} controles={controles}>
+          <p class="vazio">Ainda não há anos completos desta área para comparar.</p>
+        </Cartao>
       )}
     </>
   )
@@ -156,9 +165,12 @@ function Minimos({ lista }: { lista: MinimoLegal[] }) {
             </>}>
             <ColunasAno compacto formato={(n) => pctDireto(n)} rotuloValor={`Receita de impostos aplicada ${t.onde}`}
               referencia={{ valor: m.minimo, rotulo: 'Mínimo da lei' }}
+              // verde só descreve o número declarado em relação à linha; quem julga é o TCE-RS (D49)
+              rotuloAtingiu="declarado igual ou acima do mínimo" rotuloNaoAtingiu="declarado abaixo do mínimo"
               pontos={m.anos.map((x) => ({
                 ano: x.ano, valor: x.pct,
                 parcial: x.bimestre !== null ? `até ${FIM_CURTO[x.bimestre - 1]}` : null,
+                atingiu: x.bimestre !== null ? undefined : !m.abaixo.includes(x.ano),
               }))} />
           </BlocoPadrao>
         )
@@ -169,8 +181,7 @@ function Minimos({ lista }: { lista: MinimoLegal[] }) {
 
 function Medidor({ ultimo }: { ultimo: LimitePessoal }) {
   return (
-    <div class="cartao">
-      <span class="rotulo">Pessoal sobre a RCL · {ultimo.periodo}º quadrimestre de {ultimo.exercicio}</span>
+    <Cartao titulo={`Pessoal sobre a RCL · ${ultimo.periodo}º quadrimestre de ${ultimo.exercicio}`}>
       <span class="valor-grande">{pctDireto(ultimo.pct_rcl)}</span>
       <MedidorLRF ultimo={ultimo} />
       <p class="apagado pequeno">
@@ -180,14 +191,16 @@ function Medidor({ ultimo }: { ultimo: LimitePessoal }) {
       <p class="pequeno">
         Despesa com pessoal de {brl(ultimo.despesa_pessoal)} sobre RCL ajustada de {brl(ultimo.rcl_ajustada)}.
       </p>
-    </div>
+    </Cartao>
   )
 }
 
 /** Série do percentual por quadrimestre, com as três linhas de limite. Tudo na mesma escala.
- *  O viewBox tem a largura de um celular, para o texto do eixo sair perto de 11px na tela. */
+ *  Desenhada na largura real da caixa: o texto do eixo sai no tamanho de tokens.css em qualquer tela.
+ *  Cada limite tem traço próprio e nome com valor na legenda; a cor nunca vai sozinha (D50). */
 function Serie({ pontos }: { pontos: LimitePessoal[] }) {
-  const L = 34, R = 286, T = 10, B = 176, W = 340, H = 200
+  const [caixa, W] = useLargura()
+  const L = 34, R = W - 50, T = 10, B = 176, H = 200
   const valores = pontos.map((p) => p.pct_rcl ?? 0)
   const yMin = Math.floor(Math.min(30, ...valores) / 5) * 5
   const yMax = 56
@@ -203,9 +216,14 @@ function Serie({ pontos }: { pontos: LimitePessoal[] }) {
     [ult.limite_alerta, 'lim alerta', 'txt-atencao', pctDireto(ult.limite_alerta, 1)],
   ]
   return (
-    <figure class="cartao grafico" style={{ margin: 0 }}>
-      <span class="rotulo">Por quadrimestre</span>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img"
+    <figure class="grafico" ref={caixa}>
+      <Legenda itens={[
+        { marca: 'foco', texto: 'pessoal sobre a RCL' },
+        { marca: 'lim-alerta', texto: `alerta: ${pctDireto(ult.limite_alerta, 1)}` },
+        { marca: 'lim-prudencial', texto: `prudencial: ${pctDireto(ult.limite_prudencial, 1)}` },
+        { marca: 'lim-maximo', texto: `máximo da lei: ${pctDireto(ult.limite_maximo, 0)}` },
+      ]} />
+      <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} role="img"
         aria-label={`Pessoal sobre a RCL de ${pontos[0].periodo}º quadrimestre de ${pontos[0].exercicio} a ${ult.periodo}º de ${ult.exercicio}: mínimo ${pctDireto(Math.min(...valores))}, máximo ${pctDireto(Math.max(...valores))}, último ${pctDireto(ult.pct_rcl)}.`}>
         {grade.map((v) => (
           <g key={v}>
@@ -228,17 +246,13 @@ function Serie({ pontos }: { pontos: LimitePessoal[] }) {
           <text key={`a${i}`} class="eixo" x={x(i)} y={H - 6} text-anchor="middle">{p.exercicio}</text>
         ))}
       </svg>
-      <figcaption class="apagado pequeno">
-        Linhas: máximo (vermelha), prudencial (contínua) e alerta (tracejada).
-      </figcaption>
     </figure>
   )
 }
 
 function Anual({ linhas }: { linhas: ResultadoAnual[] }) {
   return (
-    <section class="secao">
-      <span class="rotulo">Receita e despesa do ano</span>
+    <Cartao titulo="Receita e despesa do ano">
       <div class="tabela">
         <table class="compacta">
           <thead><tr><th>Ano</th><th class="num">Receita</th><th class="num">Despesa paga</th></tr></thead>
@@ -257,7 +271,7 @@ function Anual({ linhas }: { linhas: ResultadoAnual[] }) {
         RREO Anexo 01, receita realizada e despesa paga até o último bimestre publicado de cada ano. É a conta
         consolidada do município, com os outros órgãos além da prefeitura.
       </p>
-    </section>
+    </Cartao>
   )
 }
 
@@ -272,28 +286,40 @@ export function TelaContas() {
             const serie = [...c.limite_pessoal].sort((a, b) => a.exercicio - b.exercicio || a.periodo - b.periodo)
             return (
               <>
-                {c.areas && <Areas a={c.areas} />}
-                {c.minimos.length > 0 && <Minimos lista={c.minimos} />}
-                {serie.length ? <><Medidor ultimo={serie[serie.length - 1]} /><Serie pontos={serie} /></>
-                  : <p class="vazio">O SICONFI ainda não trouxe o RGF.</p>}
-                {serie.length > 0 && (
-                  <div class="tabela">
-                    <table class="compacta">
-                      <thead><tr><th>Quadr.</th><th class="num">% da RCL</th><th class="num">Pessoal</th></tr></thead>
-                      <tbody>
-                        {[...serie].reverse().map((p) => (
-                          <tr key={`${p.exercicio}-${p.periodo}`}>
-                            <td class="mono">{p.periodo}º/{p.exercicio}</td>
-                            <td class="num">{pctDireto(p.pct_rcl)}</td>
-                            <td class="num">{brlCurto(p.despesa_pessoal)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-                {c.resultado_anual.length > 0 && <Anual linhas={c.resultado_anual} />}
-                <Fontes fontes={c.fontes} />
+                <Grupo titulo="Para onde foi o dinheiro">
+                  {c.areas && <Areas a={c.areas} />}
+                </Grupo>
+                <Grupo titulo="Mínimos da lei">
+                  {c.minimos.length > 0 && <Minimos lista={c.minimos} />}
+                </Grupo>
+                <Grupo titulo="Gasto com pessoal">
+                  {serie.length ? (
+                    <>
+                      <Medidor ultimo={serie[serie.length - 1]} />
+                      <Cartao titulo="Por quadrimestre">
+                        <Serie pontos={serie} />
+                        <div class="tabela">
+                          <table class="compacta">
+                            <thead><tr><th>Quadr.</th><th class="num">% da RCL</th><th class="num">Pessoal</th></tr></thead>
+                            <tbody>
+                              {[...serie].reverse().map((p) => (
+                                <tr key={`${p.exercicio}-${p.periodo}`}>
+                                  <td class="mono">{p.periodo}º/{p.exercicio}</td>
+                                  <td class="num">{pctDireto(p.pct_rcl)}</td>
+                                  <td class="num">{brlCurto(p.despesa_pessoal)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </Cartao>
+                    </>
+                  ) : <p class="vazio">O SICONFI ainda não trouxe o RGF.</p>}
+                </Grupo>
+                <Grupo>
+                  {c.resultado_anual.length > 0 && <Anual linhas={c.resultado_anual} />}
+                  <Fontes fontes={c.fontes} />
+                </Grupo>
               </>
             )
           }}

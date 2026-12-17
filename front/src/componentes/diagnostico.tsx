@@ -1,18 +1,21 @@
 import { urlArquivoDiagnostico } from '../dados'
 import { dataHora, FONTE, num, tamanho } from '../formato'
 import type { ArquivoDiagnostico, EventoDiagnostico, ExecucaoDiagnostico } from '../tipos'
+import { Cartao } from './cartoes'
 
 export const ETAPA: Record<string, string> = {
   coleta: 'Coleta', processar: 'Processar', conferir: 'Conferir', publicar: 'Publicar',
 }
 
-const SITUACAO: Record<ExecucaoDiagnostico['situacao'], { texto: string; chip: string; faixa: string }> = {
-  ok: { texto: 'ok', chip: 'ok', faixa: 'zero' },
-  com_problemas: { texto: 'com problemas', chip: 'atencao', faixa: '' },
-  falhou: { texto: 'falhou', chip: 'alto', faixa: 'alto' },
+// verde: a etapa foi cumprida. Âmbar: pede atenção. Falha não usa vermelho, que é só do limite da lei
+// (D50): vai no selo forte, pelo peso e pelo texto.
+const SITUACAO: Record<ExecucaoDiagnostico['situacao'], { texto: string; chip: string }> = {
+  ok: { texto: 'ok', chip: 'ok' },
+  com_problemas: { texto: 'com problemas', chip: 'atencao' },
+  falhou: { texto: 'falhou', chip: 'forte' },
 }
 
-const CLASSE_EVENTO: Record<string, string> = { erro: 'alto', aviso: 'atencao' }
+const CLASSE_EVENTO: Record<string, string> = { erro: 'forte', aviso: 'atencao' }
 
 const TIPO_ARQUIVO: Record<ArquivoDiagnostico['tipo'], string> = {
   eventos: 'Eventos', log: 'Log', dump: 'Dump', resposta: 'Resposta',
@@ -57,23 +60,20 @@ export function CartaoExecucao(props: { execucao: ExecucaoDiagnostico }) {
   const x = props.execucao
   const s = SITUACAO[x.situacao]
   return (
-    <article class={`cartao execucao faixa ${s.faixa}`}>
-      <div class="linha-topo">
-        <span class="titulo">{ETAPA[x.etapa] ?? x.etapa}</span>
-        <span class={`chip ${s.chip}`}>{s.texto}</span>
-      </div>
+    <Cartao classe="execucao"
+      titulo={<span class="linha-topo"><span>{ETAPA[x.etapa] ?? x.etapa}</span><span class={`chip ${s.chip}`}>{s.texto}</span></span>}>
       <span class="apagado pequeno">
         {dataHora(x.inicio)}{x.commit ? ` · commit ${x.commit}` : ' · execução local'}
       </span>
       {x.url_actions && <a class="pequeno" href={x.url_actions} target="_blank" rel="noopener">Ver o run no GitHub ↗</a>}
       <div class="bloco">
-        <span class="rotulo-bloco">Eventos ({x.contagem.erro} {x.contagem.erro === 1 ? 'erro' : 'erros'}, {x.contagem.aviso} {x.contagem.aviso === 1 ? 'aviso' : 'avisos'})</span>
+        <span class="rotulo">Eventos ({x.contagem.erro} {x.contagem.erro === 1 ? 'erro' : 'erros'}, {x.contagem.aviso} {x.contagem.aviso === 1 ? 'aviso' : 'avisos'})</span>
         <ListaEventos eventos={x.eventos} />
       </div>
       <div class="bloco">
-        <span class="rotulo-bloco">Arquivos para baixar</span>
+        <span class="rotulo">Arquivos para baixar</span>
         <ListaArquivos execucao={x.id} arquivos={x.arquivos} />
       </div>
-    </article>
+    </Cartao>
   )
 }

@@ -1,4 +1,4 @@
-import { BarraProgresso, BarrasValor, CartaoPergunta } from '../componentes/cartoes'
+import { BarraProgresso, BarrasValor, CartaoPergunta, Grupo } from '../componentes/cartoes'
 import { useCarregar } from '../componentes/carregar'
 import { MedidorLRF } from '../componentes/medidor'
 import { BlocoPadrao, ColunasAno } from '../componentes/padrao'
@@ -9,7 +9,8 @@ import { link } from '../rotas'
 import type { Inicio } from '../tipos'
 
 /* A primeira tela (D44): o que uma pessoa da cidade quer saber sobre o dinheiro dela em 10 segundos.
-   Um cartão por pergunta, cada um com a data do dado e um link para o detalhe. Descreve, não julga. */
+   Um cartão por pergunta, cada um com a data do dado e um link para o detalhe. Descreve, não julga.
+   Os cartões vêm em grupos por assunto (D50), na mesma ordem de antes. */
 
 function QuemMaisRecebeu({ r }: { r: Inicio['recebeu'] }) {
   if (!r) {
@@ -35,7 +36,7 @@ function QuemMaisRecebeu({ r }: { r: Inicio['recebeu'] }) {
         linhas={r.empresas.map((e) => ({ chave: e.id, nome: e.nome, valor: e.valor, href: link.fornecedor(e.id) }))} />
       {temPadrao && (
         <>
-          <p class="pequeno">Parte das 10 maiores empresas, ano a ano</p>
+          <p class="rotulo">Parte das 10 maiores empresas, ano a ano</p>
           <ColunasAno compacto formato={um} rotuloValor="Parte das 10 maiores empresas" destaque={c.destaque?.ano}
             referencia={c.mediana != null ? { valor: c.mediana, rotulo: 'mediana dos anos completos' } : undefined}
             pontos={c.anos.map((a) => ({ ano: a.ano, valor: a.pct_top10, parcial: a.ate ? `até ${data(a.ate).slice(0, 5)}` : null }))} />
@@ -227,16 +228,28 @@ export function TelaInicio() {
         <Carregado estado={inicio} oque="o início">
           {(i) => (
             <>
-              <PadroesPagamentos r={i.recebeu} />
-              <Areas a={i.areas} />
-              <QuemMaisRecebeu r={i.recebeu} />
-              <Emendas e={i.emendas} />
-              <Parados p={i.parados} />
-              <Partidos partidos={i.partidos} />
-              <Bairros bairros={i.bairros} />
-              <Folha f={i.folha} />
-              <Fontes fontes={i.fontes} />
-              <p class="pequeno rodape-inicio"><a href={link.fontes()}>De onde vem cada dado</a></p>
+              <Grupo titulo="Pagamentos a empresas, ano a ano">
+                <PadroesPagamentos r={i.recebeu} />
+              </Grupo>
+              <Grupo titulo="Para onde foi o dinheiro">
+                <Areas a={i.areas} />
+                <QuemMaisRecebeu r={i.recebeu} />
+              </Grupo>
+              <Grupo titulo="Emendas">
+                <Emendas e={i.emendas} />
+              </Grupo>
+              <Grupo titulo="Pedidos à prefeitura">
+                <Parados p={i.parados} />
+                <Partidos partidos={i.partidos} />
+                <Bairros bairros={i.bairros} />
+              </Grupo>
+              <Grupo titulo="Contas da cidade">
+                <Folha f={i.folha} />
+              </Grupo>
+              <Grupo>
+                <Fontes fontes={i.fontes} />
+                <p class="pequeno rodape-inicio"><a href={link.fontes()}>De onde vem cada dado</a></p>
+              </Grupo>
             </>
           )}
         </Carregado>

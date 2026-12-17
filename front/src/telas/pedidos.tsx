@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks'
+import { Cartao } from '../componentes/cartoes'
 import { useCarregar } from '../componentes/carregar'
 import { BlocoPadrao, ColunasAno, type PontoAno } from '../componentes/padrao'
 import { Carregado, ChipCargo, Fontes, Foto, Rodape, Topo } from '../componentes/pecas'
@@ -50,7 +51,8 @@ function BlocoPedidosAno({ p, tema, ano }: { p: Pedidos; tema?: string; ano: Ano
         <p>O ano hachurado ainda não fechou e por isso não entra na frase.</p>
         <p>Um pedido feito não diz se a prefeitura atendeu.</p>
       </>}>
-      <ColunasAno pontos={pontos} formato={num} rotuloValor="Pedidos" destaque={ano === 'todos' ? undefined : ano} />
+      <ColunasAno pontos={pontos} formato={num} rotuloValor="Pedidos" destaque={ano === 'todos' ? undefined : ano}
+        rotuloDestaque="o ano escolhido no filtro" />
     </BlocoPadrao>
   )
 }
@@ -102,34 +104,30 @@ export function TelaPedidos({ tema }: { tema?: string }) {
               <>
                 <FiltroAno anos={p.anos} ano={ano} mudar={setAno} />
                 <FiltroTema temas={p.temas} tema={tema} mudar={(t) => { location.hash = link.pedidos(t) }} />
-                <div class="cartao">
-                  <span class="rotulo">{tema ?? 'Todos os temas'} · {ano === 'todos' ? 'todos os anos' : ano}</span>
+                <Cartao titulo={`${tema ?? 'Todos os temas'} · ${ano === 'todos' ? 'todos os anos' : ano}`}>
                   <span class="valor-grande">{num(total)}</span>
-                  <span class="apagado pequeno">pedidos de providência e indicações</span>
-                </div>
+                  <p class="apagado pequeno">pedidos de providência e indicações</p>
+                </Cartao>
 
                 <BlocoPedidosAno p={p} tema={tema} ano={ano} />
 
-                <section class="secao">
-                  <span class="rotulo">Quem mais pediu</span>
+                <Cartao titulo="Quem mais pediu">
                   <Ranking linhas={vereadores} vazio="Nenhum pedido com esse filtro." />
                   <p class="apagado pequeno">Pedido assinado por mais de um vereador conta para cada um, então a soma pode passar do total.</p>
-                </section>
+                </Cartao>
 
                 {!tema && (
-                  <section class="secao">
-                    <span class="rotulo">Por tema</span>
+                  <Cartao titulo="Por tema">
                     <Ranking linhas={temas} vazio="Nenhum pedido nesse ano." />
-                  </section>
+                  </Cartao>
                 )}
 
-                <section class="secao">
-                  <span class="rotulo">Por bairro</span>
+                <Cartao titulo="Por bairro">
                   <Ranking linhas={bairros} vazio="Nenhum pedido com bairro identificado." />
                   {semBairro > 0 && <p class="apagado pequeno">{num(semBairro)} pedidos sem bairro identificado pela Câmara.</p>}
-                </section>
+                </Cartao>
 
-                <p class="aviso info pequeno">
+                <p class="aviso pequeno">
                   O tema vem de palavras da ementa (arquivo <code>slf/temas.yaml</code>) e pode errar. Um pedido feito não diz se a
                   prefeitura atendeu: a Câmara não publica essa resposta junto.
                 </p>
@@ -155,7 +153,7 @@ function ItemPedido({ p }: { p: Pedido }) {
         </span>
         <span>{p.ementa}</span>
         <span class="chips">
-          <a class="chip" href={link.pedidos(p.tema)} style={{ textDecoration: 'none' }}>{p.tema}</a>
+          <a class="chip" href={link.pedidos(p.tema)}>{p.tema}</a>
           {p.bairros && <span class="chip">{p.bairros}</span>}
         </span>
         {p.situacao && (
@@ -188,17 +186,13 @@ export function TelaVereador({ id }: { id: string }) {
               sub={<><ChipCargo cargo={ver.cargo} />{ver.cargo && ver.partido && ' '}{ver.partido}</>} />
             <main class="conteudo">
               <FiltroAno anos={anos} ano={ano} mudar={setAno} />
-              <div class="cartao">
-                <span class="rotulo">Pedidos {ano === 'todos' ? 'em todos os anos' : `em ${ano}`}</span>
+              <Cartao titulo={`Pedidos ${ano === 'todos' ? 'em todos os anos' : `em ${ano}`}`}>
                 <span class="valor-grande">{num(temas.reduce((s, t) => s + t.n, 0))}</span>
-              </div>
-              <section class="secao">
-                <span class="rotulo">Por tema</span>
+              </Cartao>
+              <Cartao titulo="Por tema">
                 <Ranking linhas={temas} vazio="Nenhum pedido nesse ano." />
-              </section>
-              <section class="secao">
-                <span class="rotulo">Pedidos</span>
-                <FiltroTema temas={temasPresentes} tema={tema} mudar={setTema} />
+              </Cartao>
+              <Cartao titulo="Pedidos" controles={<FiltroTema temas={temasPresentes} tema={tema} mudar={setTema} />}>
                 <p class="apagado pequeno">
                   {filtrados.length > LIMITE
                     ? `Mostrando os ${LIMITE} mais recentes de ${num(filtrados.length)}. Filtre por ano ou tema para ver os outros.`
@@ -206,7 +200,7 @@ export function TelaVereador({ id }: { id: string }) {
                 </p>
                 {mostrados.length ? <ul class="lista">{mostrados.map((p) => <ItemPedido key={p.id} p={p} />)}</ul>
                   : <p class="vazio">Nenhum pedido com esse filtro.</p>}
-              </section>
+              </Cartao>
               <Fontes fontes={ver.fontes} />
               <Rodape />
             </main>

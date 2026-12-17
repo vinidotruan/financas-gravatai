@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks'
+import { Cartao } from '../componentes/cartoes'
 import { useCarregar } from '../componentes/carregar'
 import { Carregado, ChipSeveridade, ChipsFonte, Fontes, ListaSinais, Rodape, Topo, useModoPublico } from '../componentes/pecas'
 import { dados } from '../dados'
@@ -6,25 +7,23 @@ import { AREA, frase, num } from '../formato'
 import { link } from '../rotas'
 import type { Regra, Sinal } from '../tipos'
 
-function classeFaixa(r: Regra) {
-  if (!r.ativos) return 'zero'
-  return r.severidade === 'alto' ? 'alto' : r.severidade === 'baixo' ? 'baixo' : ''
-}
-
-function CartaoRegra({ r }: { r: Regra }) {
+/** Uma regra com casos, como linha da lista. A gravidade vai em texto, no selo da regra (D46, D50). */
+function LinhaRegra({ r }: { r: Regra }) {
   const publico = useModoPublico()
   return (
-    <a class={`cartao faixa ${classeFaixa(r)}`} href={link.regra(r.id)}>
-      <ChipSeveridade severidade={r.severidade} area={r.area} />
-      <h2>{r.nome}</h2>
-      <p>
-        <strong class="num">{num(r.ativos)}</strong> {r.ativos === 1 ? 'caso' : 'casos'}{publico ? (r.ativos === 1 ? ' revisado' : ' revisados') : ''}
-        {r.novos > 0 && r.novos !== r.ativos && <span class="apagado"> · {num(r.novos)} sem revisão</span>}
-        {r.novos > 0 && r.novos === r.ativos && <span class="apagado"> · nenhum revisado ainda</span>}
-      </p>
-      <p class="apagado pequeno limiar">{frase(r.limiar)}</p>
-      <ChipsFonte fontes={r.fontes} />
-    </a>
+    <li>
+      <a href={link.regra(r.id)}>
+        <ChipSeveridade severidade={r.severidade} area={r.area} />
+        <span class="titulo">{r.nome}</span>
+        <span>
+          <strong class="num">{num(r.ativos)}</strong> {r.ativos === 1 ? 'caso' : 'casos'}{publico ? (r.ativos === 1 ? ' revisado' : ' revisados') : ''}
+          {r.novos > 0 && r.novos !== r.ativos && <span class="apagado"> · {num(r.novos)} sem revisão</span>}
+          {r.novos > 0 && r.novos === r.ativos && <span class="apagado"> · nenhum revisado ainda</span>}
+        </span>
+        <span class="apagado pequeno limiar">{frase(r.limiar)}</span>
+        <ChipsFonte fontes={r.fontes} />
+      </a>
+    </li>
   )
 }
 
@@ -47,7 +46,7 @@ export function TelaSinais() {
       <Topo titulo="Sinais pra olhar" sub={`Pontos de atenção nos dados públicos de ${fontes.dados?.ente.nome ?? "da cidade"}`} />
       <main class="conteudo">
         {publico && !nenhum && (
-          <p class="aviso info">
+          <p class="aviso">
             Aparecem aqui só os sinais que já foram revisados e confirmados. Cada um traz o que pode explicá-lo
             sem irregularidade.
           </p>
@@ -61,7 +60,7 @@ export function TelaSinais() {
             return (
               <>
                 {nenhum ? (
-                  <p class="aviso info">
+                  <p class="aviso">
                     Ainda não há sinal revisado para mostrar. O painel calcula os sinais a cada coleta, e cada um só
                     aparece aqui depois de uma revisão humana. Abaixo, as {num(lista.length)} regras que ele aplica,
                     com o que cada uma procura e o que pode explicá-la.
@@ -75,13 +74,14 @@ export function TelaSinais() {
                         </button>
                       ))}
                     </div>
-                    {com.length ? com.map((r) => <CartaoRegra key={r.id} r={r} />)
-                      : <p class="vazio">{vazio(publico, area)}</p>}
+                    <Cartao titulo={publico ? 'Regras com casos revisados' : 'Regras com casos'}>
+                      {com.length ? <ul class="lista">{com.map((r) => <LinhaRegra key={r.id} r={r} />)}</ul>
+                        : <p class="vazio">{vazio(publico, area)}</p>}
+                    </Cartao>
                   </>
                 )}
                 {sem.length > 0 && (
-                  <section class="secao">
-                    <span class="rotulo">{nenhum ? 'O que o painel olha' : publico ? 'Regras sem sinal revisado' : 'Sem casos hoje'}</span>
+                  <Cartao titulo={nenhum ? 'O que o painel olha' : publico ? 'Regras sem sinal revisado' : 'Sem casos hoje'}>
                     <ul class="lista">
                       {sem.map((r) => (
                         <li key={r.id}>
@@ -92,7 +92,7 @@ export function TelaSinais() {
                         </li>
                       ))}
                     </ul>
-                  </section>
+                  </Cartao>
                 )}
               </>
             )
@@ -135,24 +135,24 @@ export function TelaRegra({ id }: { id: string }) {
           <>
             <Topo titulo={r.nome} sub={<ChipSeveridade severidade={r.severidade} area={r.area} />} volta={link.sinais()} />
             <main class="conteudo">
-              <div class="cartao">
-                <div class="bloco"><span class="rotulo">Quando aparece</span><p>{frase(r.limiar)}</p></div>
+              <Cartao titulo="Quando aparece">
+                <p>{frase(r.limiar)}</p>
                 <div class="bloco"><span class="rotulo">Base legal</span><p>{r.base_legal}</p></div>
-              </div>
-              <div class="aviso info">
-                <span class="rotulo">Pode ser normal se</span>
+              </Cartao>
+              <Cartao suave titulo="Pode ser normal se">
                 <p>{r.pode_ser_normal_se}</p>
-              </div>
-              <div class="bloco"><span class="rotulo">Como verificar</span><p>{r.como_verificar}</p></div>
+              </Cartao>
+              <Cartao titulo="Como verificar">
+                <p>{r.como_verificar}</p>
+              </Cartao>
 
-              <section class="secao">
-                <div class="linha-topo">
-                  <span class="rotulo">{num(r.ativos)} {r.ativos === 1 ? 'caso' : 'casos'}{publico ? (r.ativos === 1 ? ' revisado' : ' revisados') : ''}</span>
+              <Cartao titulo={`${num(r.ativos)} ${r.ativos === 1 ? 'caso' : 'casos'}${publico ? (r.ativos === 1 ? ' revisado' : ' revisados') : ''}`}
+                controles={
                   <div class="filtros" role="group" aria-label="Ordenar casos">
                     <button type="button" class="filtro" aria-pressed={ordem === 'valor'} onClick={() => setOrdem('valor')}>Maior valor</button>
                     <button type="button" class="filtro" aria-pressed={ordem === 'recente'} onClick={() => setOrdem('recente')}>Mais recente</button>
                   </div>
-                </div>
+                }>
                 <Carregado estado={sinais} oque="os casos">
                   {(todos) => (
                     <ListaSinais
@@ -163,7 +163,7 @@ export function TelaRegra({ id }: { id: string }) {
                     />
                   )}
                 </Carregado>
-              </section>
+              </Cartao>
               <Fontes fontes={r.fontes} />
               <Rodape />
             </main>
