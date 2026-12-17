@@ -1148,6 +1148,33 @@ de Instagram continuam um protótipo à parte.
 `--t-capa` em `tokens.css`. No Storybook: "Fundamentos/Regra", história 6, e as histórias de capa em
 "Cartões do Início" e "Padrões".
 
+### D52 · Câmara de Gravataí fica de fora: Legisoft sem JSON aberto e páginas vedadas pelo robots.txt · 17/12/2026 · vale (decisão da réplica local; o Ruan decide se quer outra fonte)
+
+**Problema.** Para pedidos de providência e indicações, em São Leopoldo a D27 lê o JSON do Legiflow. A
+Câmara de Gravataí não usa SAPL nem Legiflow: o portal público `https://www.cmgravatai.rs.gov.br` é
+feito em Legisoft (Sistema Legislativo, da Virtualiza; as imagens vêm de
+`rs-gravatai-camara.ad.sistemalegislativo.com.br` e o menu traz "Acesso Legisoft" para uma área
+restrita, não acessada). As páginas são HTML montado no servidor, não há endpoint JSON aberto; o
+`/DadosAbertos` só oferece arquivos CSV. O `robots.txt` de 17/12/2026 tem `Disallow: /documentos` e
+`Disallow: /documento`: são as listagens e as páginas de detalhe onde ficam a ementa e a situação.
+
+**Decisão.** Não escrever coletor para Gravataí e manter a seção `camara` comentada em
+`config/ente.yaml`, como manda a D01. A aba Pedidos mostra o estado vazio que já existe: "Ainda não há
+pedidos coletados da Câmara." (conferido no navegador em 17/12/2026, com `slf servir` local).
+
+**O que ficou de fora.** A Câmara inteira. Os CSVs de `/DadosAbertos` não são vedados pelo robots.txt,
+mas não alimentam `core.pedido`: faltam ementa (de onde saem tema e bairro), partido por autor e a
+tramitação. Conferido nos arquivos de 17/12/2026 (linhas): documentos 2022 4.445; 2023 4.995; 2024
+4.966; 2025 3.195; 2026 3.060. Neles, "Pedido de Providências" aparece 3 vezes em 2022 e nenhuma em
+2023–2026; "Indicação" não aparece; "Indicação Legislativa" (outra espécie) aparece 1 em 2022, 1 em
+2024 e 2 em 2025. A maioria é "Requerimento" (2022 2.490; 2023 2.800; 2024 3.496; 2025 1.383; 2026
+1.219), mas o CSV não traz a ementa: não dá para afirmar que sejam pedidos à prefeitura. Para entrar à
+mão pelo `inbox/`, o Ruan teria de salvar as páginas de Pedido de Providências (3 em 2022) e, se
+decidir incluir Requerimentos, as listagens com ementa de 2022 a 2026.
+
+**Onde.** `config/ente.yaml` (seção `camara` comentada). Nenhum código mudou; `slf/coletores/camara.py`
+continua só Legiflow e pula sem a seção.
+
 ---
 
 ## Em aberto

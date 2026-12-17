@@ -9,8 +9,12 @@ inicio: 2022-01-01
 fuso: America/Sao_Paulo
 
 # Câmara de Vereadores: pedidos de providência e indicações, pelo JSON que o site da Câmara usa.
-# Gravataí: sistema ainda não confirmado (fase 3). A antiga seção apontava para a Câmara de
-# São Leopoldo e foi retirada para não coletar dado de outra cidade; sem seção, o coletor pula a Câmara.
+# Gravataí não entra (fase 3, D52): a Câmara usa o Legisoft (Sistema Legislativo, da Virtualiza), não o
+# Legiflow nem o SAPL. O portal público (https://www.cmgravatai.rs.gov.br) é HTML montado no servidor,
+# sem JSON aberto; o robots.txt de 17/12/2026 proíbe /documentos e /documento, onde ficam as ementas.
+# O /DadosAbertos só oferece CSV (sem ementa e sem bairro; 3 Pedidos de Providências em 2022 e nenhum
+# depois), que não alimenta core.pedido. Sem seção, o coletor pula a Câmara e a aba Pedidos fica vazia.
+# A seção de São Leopoldo foi retirada para não coletar dado de outra cidade.
 # camara:
 #   sistema: legiflow
 #   api: https://...

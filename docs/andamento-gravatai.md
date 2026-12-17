@@ -34,3 +34,19 @@ Só trabalho local: nada publicado. Dados da cidade em `config/ente.yaml`.
 - Travou: o modelo local (Ollama, qwen3.5 9b) não executou a fase: o servidor carrega o modelo com
   contexto de 4.096 tokens, pequeno demais para o agente. O orquestrador fez esta fase direto.
 
+## Fase 3: pedidos dos vereadores (Câmara)
+
+- Feito (17/12/2026): a Câmara de Gravataí usa o Legisoft (Sistema Legislativo, da Virtualiza), não o
+  Legiflow nem o SAPL. O portal `https://www.cmgravatai.rs.gov.br` é HTML montado no servidor, sem
+  JSON aberto; o `robots.txt` proíbe `/documentos` e `/documento` (as páginas com ementa). O
+  `/DadosAbertos` só tem CSV, sem ementa, bairro, partido por autor ou tramitação; e nos CSVs de
+  2022 a 2026 há só 3 Pedidos de Providências (2022) e nenhuma Indicação. Decisão D52: a seção `camara`
+  fica comentada no `config/ente.yaml` (sem coletor novo, código intacto). Com `uv run slf servir` e a
+  aba Pedidos aberta no navegador, aparece "Ainda não há pedidos coletados da Câmara." (estado vazio).
+- Falta: Fases 4 e 5. O que o Ruan teria de baixar à mão para `inbox/`, se quiser: as páginas públicas de
+  listagem/detalhe de Pedido de Providências (3 em 2022) e de Indicação (nenhuma); se quiser incluir
+  Requerimentos (a espécie que domina o CSV: 2022 2.490, 2023 2.800, 2024 3.496, 2025 1.383, 2026
+  1.219), as listagens com ementa de 2022 a 2026, porque o CSV não traz a ementa. Não há importador de
+  `inbox/` para a Câmara: isso depende de decisão dele.
+- Travou: nada.
+
