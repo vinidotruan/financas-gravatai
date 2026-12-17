@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useRef } from 'preact/hooks'
+import { type PartesPadrao, separarUnidade } from '../formato'
 import { Cartao, Detalhe } from './cartoes'
 import { useLargura } from './largura'
 import { type ItemLegenda, Legenda } from './legenda'
@@ -149,6 +150,31 @@ export function ColunasAno(props: {
   )
 }
 
+/** Capa do bloco (teste de 17/12/2026): a resposta em tamanho de cartaz, como nos cards do Instagram.
+    A manchete é o começo da frase, o número é o dado e a nota fecha a frase. O gráfico continua embaixo. */
+export interface Capa {
+  manchete: string
+  numero: string
+  /** "R$": sai menor e em cinza, antes do número */
+  prefixo?: string | null
+  /** "mi", "%", "empresas": sai menor e em cinza, depois do número */
+  unidade?: string | null
+  nota?: ComponentChildren
+}
+
+/** Monta a capa a partir das partes da frase do padrão (`partesPadrao`). */
+export function capaPadrao(p: PartesPadrao | null): Capa | undefined {
+  if (!p) return undefined
+  const { prefixo, numero, unidade } = separarUnidade(p.valor)
+  const nota = p.depois || p.outros ? (
+    <>
+      {p.depois && `${p.depois}. `}
+      {p.outros && <>Nos outros anos completos, entre <strong>{p.outros.min}</strong> e <strong>{p.outros.max}</strong>.</>}
+    </>
+  ) : undefined
+  return { manchete: p.manchete, prefixo, numero, unidade, nota }
+}
+
 export function BlocoPadrao(props: {
   pergunta: string
   mudou: string
@@ -158,7 +184,26 @@ export function BlocoPadrao(props: {
   controles?: ComponentChildren
   href?: string
   rotuloLink?: string
+  /** Com capa, a manchete ocupa o lugar da pergunta e o número grande o lugar da frase. */
+  capa?: Capa
 }) {
+  const c = props.capa
+  if (c) {
+    // o número ocupa a largura do cartão sem quebrar: o tamanho sai do número de letras (prefixo e unidade contam menos)
+    const menor = (t?: string | null) => (t ? 0.5 + t.length * 0.45 : 0)
+    const letras = c.numero.length + menor(c.prefixo) + menor(c.unidade)
+    return (
+      <Cartao titulo={c.manchete} controles={props.controles} classe="padrao capa" href={props.href} rotuloLink={props.rotuloLink}>
+        <p class="capa-numero" style={{ '--letras': String(letras) }}>
+          {c.prefixo && <><span class="capa-unidade">{c.prefixo}</span> </>}
+          {c.numero}{c.unidade && <> <span class="capa-unidade">{c.unidade}</span></>}
+        </p>
+        {c.nota && <p class="capa-nota">{c.nota}</p>}
+        <div class="capa-prova">{props.children}</div>
+        <Detalhe resumo="Como foi calculado">{props.metodo}</Detalhe>
+      </Cartao>
+    )
+  }
   return (
     <Cartao titulo={props.pergunta} controles={props.controles} classe="padrao" href={props.href} rotuloLink={props.rotuloLink}>
       <p class="mudou">{props.mudou}</p>

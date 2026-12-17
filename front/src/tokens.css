@@ -28,6 +28,7 @@
   --t-sub: 17px;      /* subtítulos e valores de cartão */
   --t-titulo: 22px;   /* título da tela */
   --t-numero: 32px;   /* o número principal da tela */
+  --t-capa: 72px;     /* teto do número da capa de um bloco; em tela estreita ele encolhe para caber */
 
   /* espaços: múltiplos de 4. Ajustes finos de 2 a 7 px dentro de chips e legendas ficam no componente */
   --e-1: 4px;
@@ -42,7 +43,7 @@
   --raio-m: 12px;
   --raio-pilula: 999px;
 
-  /* Archivo para títulos e números; Public Sans para texto; mono só para códigos (2026/42710013) */
+  /* Archivo para títulos e números (800 só no número da capa); Public Sans para texto; mono só para códigos (2026/42710013) */
   --f-titulo: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --f-texto: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;

@@ -1,10 +1,10 @@
 import { BarraProgresso, BarrasValor, CartaoPergunta, Grupo } from '../componentes/cartoes'
 import { useCarregar } from '../componentes/carregar'
 import { MedidorLRF } from '../componentes/medidor'
-import { BlocoPadrao, ColunasAno } from '../componentes/padrao'
+import { BlocoPadrao, capaPadrao, ColunasAno } from '../componentes/padrao'
 import { Carregado, Fontes, Rodape, Topo } from '../componentes/pecas'
 import { dados } from '../dados'
-import { brlCurto, brlMi, data, frasePadrao, num, pct, pctDireto } from '../formato'
+import { brlCurto, brlMi, data, frasePadrao, num, partesPadrao, pct, pctDireto } from '../formato'
 import { link } from '../rotas'
 import type { Inicio } from '../tipos'
 
@@ -68,13 +68,20 @@ function PadroesPagamentos({ r }: { r: Inicio['recebeu'] }) {
     (v) => `dezembro teve ${v} do que a prefeitura pagou a empresas no ano`)
   const fraseSemestre = frasePadrao(p.semestre1, completos.map((a) => ({ ano: a.ano, valor: a.pct_semestre1 })), um,
     (v) => `o primeiro semestre teve ${v} do que a prefeitura pagou a empresas no ano`)
+  // capa de cada bloco (teste): a mesma frase, em manchete, número grande e nota
+  const capaTotal = capaPadrao(partesPadrao(p.total, completos.map((a) => ({ ano: a.ano, valor: a.pago })), brlCurto,
+    (v) => `a prefeitura pagou a empresas ${v}`))
+  const capaDezembro = capaPadrao(partesPadrao(p.dezembro, completos.map((a) => ({ ano: a.ano, valor: a.pct_dezembro })), um,
+    (v) => `dezembro teve ${v} do que a prefeitura pagou a empresas no ano`))
+  const capaSemestre = capaPadrao(partesPadrao(p.semestre1, completos.map((a) => ({ ano: a.ano, valor: a.pct_semestre1 })), um,
+    (v) => `o primeiro semestre teve ${v} do que a prefeitura pagou a empresas no ano`))
   const fixas = completos.map((a) => a.pct_fixas).filter((v): v is number => v != null)
   const porAno = completos.map((a) => a.empresas)
 
   return (
     <>
       {fraseTotal && (
-        <BlocoPadrao pergunta="A prefeitura pagou mais a empresas em algum ano?" mudou={fraseTotal}
+        <BlocoPadrao pergunta="A prefeitura pagou mais a empresas em algum ano?" mudou={fraseTotal} capa={capaTotal}
           metodo={<>
             <p>Soma do que a prefeitura pagou a empresas em cada ano, pelos dados do TCE-RS. {recorte}</p>
             <p>São os valores de cada ano, sem correção pela inflação.</p>
@@ -86,7 +93,7 @@ function PadroesPagamentos({ r }: { r: Inicio['recebeu'] }) {
         </BlocoPadrao>
       )}
       {fraseDezembro && (
-        <BlocoPadrao pergunta="Dezembro pesa mais que os outros meses?" mudou={fraseDezembro}
+        <BlocoPadrao pergunta="Dezembro pesa mais que os outros meses?" mudou={fraseDezembro} capa={capaDezembro}
           metodo={<>
             <p>Pagamentos a empresas com data em dezembro, divididos pelo total pago a empresas no mesmo ano. {recorte}</p>
             <p>Se todo mês pagasse igual, cada um teria {um(100 / 12)} do ano.</p>
@@ -98,7 +105,7 @@ function PadroesPagamentos({ r }: { r: Inicio['recebeu'] }) {
         </BlocoPadrao>
       )}
       {fraseSemestre && (
-        <BlocoPadrao pergunta="Quanto do ano é pago no primeiro semestre?" mudou={fraseSemestre}
+        <BlocoPadrao pergunta="Quanto do ano é pago no primeiro semestre?" mudou={fraseSemestre} capa={capaSemestre}
           metodo={<>
             <p>Pagamentos a empresas de janeiro a junho, divididos pelo total pago a empresas no mesmo ano. {recorte}</p>
             <p>Se os dois semestres pagassem igual, o primeiro teria {um(50)}.</p>
@@ -115,6 +122,11 @@ function PadroesPagamentos({ r }: { r: Inicio['recebeu'] }) {
             + `${Math.min(...fixas) === Math.max(...fixas) ? um(fixas[0]) : `${um(Math.min(...fixas))} a ${um(Math.max(...fixas))}`} `
             + 'do que a prefeitura pagou a empresas em cada um desses anos.'}
           href={link.fichas('fornecedores')} rotuloLink="Ver as empresas"
+          capa={{
+            manchete: `Receberam da prefeitura em todos os ${p.anos_completos} anos completos`,
+            numero: num(p.empresas_fixas), unidade: 'empresas',
+            nota: <>Elas ficaram com {Math.min(...fixas) === Math.max(...fixas) ? <strong>{um(fixas[0])}</strong> : <><strong>{um(Math.min(...fixas))}</strong> a <strong>{um(Math.max(...fixas))}</strong></>} do que a prefeitura pagou a empresas em cada um desses anos.</>,
+          }}
           metodo={<>
             <p>A mesma empresa é o mesmo CNPJ. Entra no grupo quem recebeu da prefeitura em todos os anos completos do TCE-RS. {recorte}</p>
             <p>Em cada ano completo, de {num(Math.min(...porAno))} a {num(Math.max(...porAno))} empresas receberam.</p>

@@ -187,3 +187,40 @@ export function frasePadrao(
   if (!ultimo || ultimo.valor == null) return null
   return `Em ${ultimo.ano}, ${oque(formato(ultimo.valor))}.`
 }
+
+/** Separa o número do que vem em volta: "R$ 633,34 mi" vira prefixo "R$", número "633,34" e unidade "mi";
+    "9,4%" vira número "9,4" e unidade "%". */
+export function separarUnidade(valor: string): { prefixo: string | null; numero: string; unidade: string | null } {
+  const m = /^(?:(R\$)\s)?(.*?\d)(?:\s?(mil|mi|bi|%))?$/.exec(valor)
+  return m ? { prefixo: m[1] ?? null, numero: m[2], unidade: m[3] ?? null } : { prefixo: null, numero: valor, unidade: null }
+}
+
+/** A mesma frase de `frasePadrao`, em partes, para a capa do bloco: o começo vira a manchete, o valor
+    vira o número grande e o resto vira a nota. `oque` recebe o valor e devolve a frase em volta dele. */
+export interface PartesPadrao {
+  manchete: string
+  valor: string
+  /** o que vem depois do valor na frase ("do que a prefeitura pagou a empresas no ano"); vazio se nada */
+  depois: string
+  /** a faixa dos outros anos completos; null quando a série não tem ano em destaque */
+  outros: { min: string; max: string } | null
+}
+export function partesPadrao(
+  serie: import('./tipos').SeriePadrao,
+  completos: { ano: number; valor: number | null }[],
+  formato: (n: number) => string,
+  oque: (valor: string) => string,
+): PartesPadrao | null {
+  const MARCA = '\u0000'
+  const [antes, depois = ''] = oque(MARCA).split(MARCA).map((t) => t.trim())
+  const d = serie.destaque
+  if (d) {
+    return {
+      manchete: `Em ${d.ano}, ${antes}`, valor: formato(d.valor), depois,
+      outros: { min: formato(d.min_outros), max: formato(d.max_outros) },
+    }
+  }
+  const ultimo = completos.filter((a) => a.valor != null).pop()
+  if (!ultimo || ultimo.valor == null) return null
+  return { manchete: `Em ${ultimo.ano}, ${antes}`, valor: formato(ultimo.valor), depois, outros: null }
+}

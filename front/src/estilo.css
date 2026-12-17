@@ -354,6 +354,20 @@ select.seletor {
 .colunas-ano .neg { font-weight: 700; fill: var(--texto); }
 .colunas-ano .ref { stroke: var(--texto); stroke-width: 1.25; stroke-dasharray: 5 4; opacity: 0.7; }
 
+/* Capa do bloco (teste): manchete, número de cartaz e nota; o gráfico fica embaixo, depois de um fio.
+   O número cabe sempre numa linha: o tamanho sai da largura do cartão dividida pelo número de letras. */
+.cartao.capa { container-type: inline-size; padding-top: var(--e-5); gap: var(--e-3); }
+.capa .titulo-cartao { font-size: var(--t-titulo); font-weight: 700; line-height: 1.14; letter-spacing: -0.015em; text-wrap: balance; max-width: 24ch; }
+.capa-numero {
+  font-family: var(--f-titulo); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;
+  font-size: min(var(--t-capa), calc(100cqi / (var(--letras) * 0.6)));
+  line-height: 0.95; letter-spacing: -0.035em; color: var(--texto);
+}
+.capa-unidade { font-size: 0.42em; font-weight: 700; letter-spacing: -0.01em; color: var(--apagado); }
+.capa-nota { font-size: var(--t-texto); color: var(--apagado); text-wrap: pretty; }
+.capa-nota strong { color: var(--texto); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.capa-prova { border-top: 1px solid var(--linha); padding-top: var(--e-3); margin-top: var(--e-1); min-width: 0; }
+
 /* Método que abre e fecha: a altura anima pela grade (0fr para 1fr), sem medir o conteúdo */
 .detalhe { display: grid; min-width: 0; }
 .detalhe-botao {
@@ -386,6 +400,13 @@ select.seletor {
 .lista > li > a { transition: background-color var(--dur-rapida) ease; }
 .conteudo > *, .grupo > * { transition: opacity var(--dur-rapida) var(--ease-saida); }
 @starting-style { .conteudo > *, .grupo > * { opacity: 0; } }
+/* a capa entra em três tempos, de cima para baixo: manchete, número, nota (40ms entre cada) */
+.capa .titulo-cartao, .capa-numero, .capa-nota {
+  transition: opacity var(--dur-media) var(--ease-saida), transform var(--dur-media) var(--ease-saida), filter var(--dur-media) var(--ease-saida);
+}
+.capa-numero { transition-delay: 40ms; }
+.capa-nota { transition-delay: 80ms; }
+@starting-style { .capa .titulo-cartao, .capa-numero, .capa-nota { opacity: 0; transform: translateY(8px); filter: blur(3px); } }
 /* hover só onde existe ponteiro: no celular ele fica preso depois do toque */
 @media (hover: hover) and (pointer: fine) {
   .lista > li > a:hover { background: var(--fundo); }
@@ -400,4 +421,5 @@ select.seletor {
   .barra > i, .detalhe-painel, .detalhe-botao svg { transition: none; }
   .detalhe-dentro { filter: none; transition: opacity var(--dur-rapida) ease; }
   .carregando i { animation: none; }
+  .capa .titulo-cartao, .capa-numero, .capa-nota { transition: none; }
 }

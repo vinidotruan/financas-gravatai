@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/preact-vite'
-import { BlocoPadrao, ColunasAno } from './padrao'
+import { BlocoPadrao, capaPadrao, ColunasAno } from './padrao'
 
 const meta: Meta = { title: 'Padrões' }
 export default meta
@@ -16,6 +16,18 @@ export const QuatroAnos: StoryObj = {
     <BlocoPadrao pergunta="Quanto as 10 maiores concentram?" mudou="A parte subiu de 2022 para 2025." metodo={metodo} href="#/x" rotuloLink="Ver detalhe">
       <ColunasAno pontos={[{ ano: 2022, valor: 43.4 }, { ano: 2023, valor: 49.4 }, { ano: 2024, valor: 47.1 }, { ano: 2025, valor: 51.2 }]}
         formato={pct} referencia={{ valor: 48.3, rotulo: 'mediana' }} destaque={2025} rotuloValor="parte das 10 maiores" />
+    </BlocoPadrao>
+  ),
+}
+
+/** Capa (teste de 17/12/2026): a mesma frase em manchete, número de cartaz e nota; o gráfico fica embaixo. */
+export const ComCapa: StoryObj = {
+  name: 'Com capa (teste)',
+  render: () => (
+    <BlocoPadrao pergunta="A prefeitura pagou mais a empresas em algum ano?" mudou="" metodo={metodo}
+      capa={capaPadrao({ manchete: 'Em 2024, a prefeitura pagou a empresas', valor: 'R$ 633,34 mi', depois: '', outros: { min: 'R$ 297,66 mi', max: 'R$ 361,59 mi' } })}>
+      <ColunasAno compacto pontos={[{ ano: 2022, valor: 297.7e6 }, { ano: 2023, valor: 360.3e6 }, { ano: 2024, valor: 633.3e6 }, { ano: 2025, valor: 361.6e6 }]}
+        formato={reais} destaque={2024} rotuloValor="Pago a empresas" />
     </BlocoPadrao>
   ),
 }
