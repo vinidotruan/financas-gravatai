@@ -474,10 +474,15 @@ class Consulta:
         """Pedidos dos vereadores à prefeitura (pedidos de providência e indicações), contados por
         vereador, bairro, tema e ano. A tela soma conforme o filtro. Pedido em coautoria conta para
         cada vereador que assina; pedido com dois bairros conta nos dois."""
+        referencia = self._q("select data from core.referencia")[0]["data"]
         return sem_cpf({
             "total": self._q("select count(*) as n from core.pedido")[0]["n"],
             "temas": [t["tema"] for t in self._q("select tema from core.tema order by ordem")],
             "anos": [a["ano"] for a in self._q("select distinct ano from core.pedido order by ano desc")],
+            # os anos passados vêm inteiros do coletor; só o ano da data de referência está em andamento
+            "cobertura": [{"ano": a["ano"], "parcial": "corrente" if str(a["ano"]) == referencia[:4] else None,
+                           "ate": referencia if str(a["ano"]) == referencia[:4] else None}
+                          for a in self._q("select distinct ano from core.pedido order by ano")],
             "por_tema": self._q("select ano, tema, count(*) as pedidos from core.pedido group by all order by all"),
             "por_vereador": self._q("""select v.id, v.nome, v.partido, v.cargo, v.foto, p.ano, p.tema,
                                               count(*) as pedidos

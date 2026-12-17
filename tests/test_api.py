@@ -482,3 +482,12 @@ def test_destaque_concentracao():
     # empate de distância: 2020 (30) e 2022 (50) ficam a 15 pontos da mediana dos outros; ganha o mais recente
     d = _destaque_concentracao(_anos(30.0, 40.0, 50.0))[1]
     assert d["ano"] == 2022 and (d["min_outros"], d["max_outros"]) == (30.0, 40.0)
+
+
+def test_pedidos_cobertura_marca_ano_corrente(cliente):
+    _referencia_em("2026-11-19T10:00:00")
+    c = cliente.get("/api/pedidos").json()["cobertura"]
+    anos = sorted(cliente.get("/api/pedidos").json()["anos"])
+    assert [i["ano"] for i in c] == anos
+    assert c[-1] == {"ano": 2026, "parcial": "corrente", "ate": "2026-11-19"}
+    assert all(i == {"ano": i["ano"], "parcial": None, "ate": None} for i in c[:-1])

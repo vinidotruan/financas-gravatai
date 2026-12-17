@@ -228,6 +228,8 @@ export interface Pedidos {
   total: number
   temas: string[]
   anos: number[]
+  /** um item por ano; o ano da data de referência é parcial ("corrente") e `ate` traz essa data */
+  cobertura: { ano: number; parcial: 'corrente' | null; ate: string | null }[]
   por_tema: { ano: number; tema: string; pedidos: number }[]
   por_vereador: { id: number; nome: string; partido: string | null; cargo: string | null; foto: string | null; ano: number; tema: string; pedidos: number }[]
   por_bairro: { id: number; nome: string; ano: number; tema: string; pedidos: number }[]
