@@ -297,3 +297,30 @@ select.seletor {
 .arquivos > li { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: var(--e-3); }
 .arquivos > li > .apagado { grid-column: 1 / -1; }
 .arquivo-nome { font-family: var(--f-mono); font-size: var(--t-apoio); }
+
+/* Padrões: bloco com pergunta, o que mudou, gráfico de colunas por ano e método */
+.padrao > h2.rotulo, .padrao > .mudou { margin: 0; }
+.padrao > * { min-width: 0; }
+.padrao .mudou { font-size: var(--t-texto); color: var(--texto); }
+.padrao .ver { font-size: var(--t-apoio); font-weight: 600; justify-self: start; }
+.padrao details summary { cursor: pointer; color: var(--apagado); font-weight: 600; }
+.padrao details[open] summary { margin-bottom: var(--e-2); }
+.padrao details > :not(summary) { color: var(--apagado); margin: 0 0 var(--e-2); }
+.colunas-ano { width: 100%; height: auto; display: block; overflow: visible; }
+.colunas-ano text { font-family: var(--f-texto); font-variant-numeric: tabular-nums; fill: var(--apagado); }
+.colunas-ano .base { stroke: var(--linha); stroke-width: 1; }
+.colunas-ano .col { fill: var(--s-outras); }
+.colunas-ano .col.forte { fill: var(--destaque); }
+.colunas-ano .col.vazada { fill: var(--neutro-suave); stroke: var(--s-outras); stroke-width: 1.25; }
+.colunas-ano .col.vazada.forte { stroke: var(--destaque); }
+.colunas-ano .col-parte { fill: var(--s-outras); }
+.colunas-ano .col-parte.forte { fill: var(--destaque); }
+.colunas-ano .hach-fundo { fill: var(--neutro-suave); }
+.colunas-ano .hach-traco { stroke: var(--s-outras); stroke-width: 2; }
+.colunas-ano .hach-traco.destaque { stroke: var(--destaque); }
+.colunas-ano .val { font-size: 10.5px; fill: var(--texto); paint-order: stroke; stroke: var(--superficie); stroke-width: 3px; stroke-linejoin: round; }
+.colunas-ano .ano { font-size: 11px; }
+.colunas-ano .parcial { font-size: 9.5px; }
+.colunas-ano .neg { font-weight: 700; fill: var(--texto); }
+.colunas-ano .ref { stroke: var(--texto); stroke-width: 1.25; stroke-dasharray: 5 4; opacity: 0.7; }
+.colunas-ano .ref-txt { font-size: 11px; fill: var(--texto); }
