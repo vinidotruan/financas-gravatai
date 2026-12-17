@@ -1,13 +1,35 @@
 import { useState } from 'preact/hooks'
 import { useCarregar } from '../componentes/carregar'
+import { BlocoPadrao, ColunasAno } from '../componentes/padrao'
 import { Carregado, ChipCargo, Fontes, Foto, ListaSinais, Rodape, Topo } from '../componentes/pecas'
 import { dados } from '../dados'
-import { brl, brlCurto, data, documento, linkPncp, num, pct, VAZIO } from '../formato'
+import { brl, brlCurto, data, documento, fraseConcentracao, linkPncp, num, pct, pctDireto, VAZIO } from '../formato'
 import { link } from '../rotas'
 import type { Fornecedor } from '../tipos'
 
 function semAcento(t: string) {
   return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+}
+
+function BlocoConcentracao() {
+  const inicio = useCarregar(() => dados.inicio(), [])
+  const c = inicio.dados?.recebeu?.concentracao
+  if (!c) return null
+  const frase = fraseConcentracao(c)
+  if (!frase) return null
+  const um = (n: number) => pctDireto(n, 1)
+  const pontos = c.anos.map((a) => ({ ano: a.ano, valor: a.pct_top10, parcial: a.ate ? `até ${data(a.ate).slice(0, 5)}` : null }))
+  return (
+    <BlocoPadrao pergunta="O dinheiro pago a empresas está concentrado em poucas?" mudou={frase}
+      metodo={<>
+        <p>Soma do que a prefeitura pagou a cada credor em cada ano, pelos dados do TCE-RS, só da prefeitura. Ficam de fora pessoa física, órgãos públicos e bancos (repasses).</p>
+        <p>O ano hachurado ainda não fechou na fonte e por isso não entra na frase nem na mediana.</p>
+        <p>O destaque é o ano completo mais distante da mediana dos outros, com pelo menos 3 pontos de diferença.</p>
+      </>}>
+      <ColunasAno pontos={pontos} formato={um} rotuloValor="Parte das 10 maiores empresas" destaque={c.destaque?.ano}
+        referencia={c.mediana != null ? { valor: c.mediana, rotulo: 'mediana dos anos completos' } : undefined} />
+    </BlocoPadrao>
+  )
 }
 
 export function TelaFichas({ lista, ordem }: { lista: 'parlamentares' | 'fornecedores'; ordem?: string }) {
@@ -82,6 +104,7 @@ export function TelaFichas({ lista, ordem }: { lista: 'parlamentares' | 'fornece
                     <option value="">Maior contratado (PNCP)</option>
                     {anos.map((a) => <option key={a} value={`pago-${a}`}>Maior pago em {a} (TCE-RS)</option>)}
                   </select>
+                  {anoPago && <BlocoConcentracao />}
                   {vis.length ? (
                 <>
                   <p class="apagado pequeno">

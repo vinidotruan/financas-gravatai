@@ -150,3 +150,18 @@ export const FONTE: Record<string, string> = {
   transferegov: 'Transferegov', siconfi: 'SICONFI', pncp: 'PNCP', prefeitura: 'Prefeitura', camara: 'Câmara',
   congresso: 'Congresso', tce: 'TCE-RS',
 }
+
+type Concentracao = NonNullable<import('./tipos').Inicio['recebeu']>['concentracao']
+
+/** Frase do bloco de concentração: só anos completos (`ate === null`); null se não houver nenhum. */
+export function fraseConcentracao(c: Concentracao): string | null {
+  const d = c.destaque
+  if (d) {
+    return `Em ${d.ano}, as 10 maiores empresas ficaram com ${pctDireto(d.pct_top10, 1)} do que a prefeitura pagou a empresas. `
+      + `Nos outros anos completos, entre ${pctDireto(d.min_outros, 1)} e ${pctDireto(d.max_outros, 1)}.`
+  }
+  const completos = c.anos.filter((a) => a.ate === null)
+  const ultimo = completos[completos.length - 1]
+  if (!ultimo) return null
+  return `As 10 maiores empresas ficaram com ${pctDireto(ultimo.pct_top10, 1)} do que a prefeitura pagou a empresas em ${ultimo.ano}.`
+}

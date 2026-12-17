@@ -85,7 +85,6 @@ export function ColunasAno(props: {
               <rect class={`col-parte ${forte ? 'forte' : ''}`} x={x0} y={y(Math.min(p.parte, p.valor))} width={largura}
                 height={B - y(Math.min(p.parte, p.valor))} rx="2" />
             )}
-            <text class={`val ${negrito ? 'neg' : ''}`} x={cx(i)} y={y(p.valor) - 5} text-anchor="middle">{formato(p.valor)}</text>
             <text class={`ano ${negrito ? 'neg' : ''}`} x={cx(i)} y={B + 15} text-anchor="middle">{p.ano}</text>
             {linhasParcial.map((l, k) => (
               <text key={k} class="parcial" x={cx(i)} y={B + 28 + k * 11} text-anchor="middle">{l}</text>
@@ -100,6 +99,11 @@ export function ColunasAno(props: {
           <text class="ref-txt" x={L + 26} y="12">{`${referencia.rotulo}: ${formato(referencia.valor)}`}</text>
         </g>
       )}
+      {/* os valores vêm por último: o contorno do texto cobre a linha de referência que passa por trás */}
+      {pontos.map((p, i) => (
+        <text key={p.ano} class={`val ${destaque !== undefined && p.ano === destaque ? 'neg' : ''}`} x={cx(i)}
+          y={y(p.valor) - 5} text-anchor="middle">{formato(p.valor)}</text>
+      ))}
     </svg>
   )
 }
