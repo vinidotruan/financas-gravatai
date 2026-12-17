@@ -67,6 +67,7 @@ TABELAS: dict[str, str | None] = {
     "core.referencia": None,
     "core.relatorio_gestao": None,
     "core.resultado_anual": None,
+    "core.minimo_legal": None,
     "core.tema": None,
     "core.transferencia": None,
     "core.vereador": None,

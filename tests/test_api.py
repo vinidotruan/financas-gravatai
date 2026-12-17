@@ -591,6 +591,33 @@ def test_contas_areas_por_ano(cliente):
         assert round(sum(x["anos"][i]["pago"] for x in a["areas"]), 2) == ano["total"]
 
 
+def test_contas_minimos_da_lei(cliente):
+    educacao, saude = cliente.get("/api/contas").json()["minimos"]
+    # 2025 tem o 5º e o 6º bimestre: vale o 6º. 2026 só tem o 2º e fica fora da frase
+    assert educacao["area"] == "educacao" and educacao["minimo"] == 25
+    assert (educacao["ano"], educacao["pct"], educacao["completos"]) == (2025, 25.03, 2)
+    assert (educacao["menor"], educacao["maior"]) == (24.5, 25.03)
+    assert educacao["abaixo"] == [2024]
+    assert educacao["anos"] == [
+        {"ano": 2024, "pct": 24.5, "aplicado": 171500000.0, "bimestre": None},
+        {"ano": 2025, "pct": 25.03, "aplicado": 175210000.0, "bimestre": None},
+        {"ano": 2026, "pct": 19.75, "aplicado": 138250000.0, "bimestre": 2}]
+    assert saude["area"] == "saude" and saude["minimo"] == 15
+    assert (saude["ano"], saude["pct"], saude["menor"], saude["maior"]) == (2025, 32.05, 30.55, 32.05)
+    assert saude["abaixo"] == []
+
+
+def test_contas_sem_o_anexo_14_nao_tem_minimos(api_falsa, monkeypatch):
+    # coleta de antes da D49: o raw só tem o Anexo 01, e a tela fica sem o bloco em vez de quebrar
+    from slf import api, cli, processar
+    from slf.coletores import siconfi
+
+    monkeypatch.setattr(siconfi, "ANEXOS_RREO", ("RREO-Anexo 01",))
+    assert cli.coletar(cli.COLETORES) == []
+    processar.atualizar()
+    assert TestClient(api.app).get("/api/contas").json()["minimos"] == []
+
+
 def test_inicio_resumo_das_areas(cliente):
     a = cliente.get("/api/inicio").json()["areas"]
     assert (a["ano"], a["total"]) == (2025, 1928000)

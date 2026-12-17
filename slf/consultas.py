@@ -358,6 +358,37 @@ class Consulta:
             areas.append(area(OUTRAS_AREAS, soma_outras))
         return {"ano": ano, "anos": anos, "areas": areas, "outras": sorted(outras)}
 
+    def _minimos(self) -> list[dict]:
+        """Os mínimos da lei em educação e saúde, ano a ano, como a prefeitura declara no RREO Anexo 14
+        (D49): o percentual da receita de impostos aplicado e o mínimo a aplicar. O mínimo vale para o ano
+        inteiro, então só o ano com o 6º bimestre publicado é completo; os outros vêm com o bimestre e
+        ficam fora da frase. `abaixo` lista os anos completos em que o aplicado ficou menor que o mínimo.
+        Lista vazia enquanto a coleta não trouxe o anexo."""
+        linhas = self._q("select exercicio, bimestre, area, aplicado, pct_minimo, pct_aplicado "
+                         "from core.minimo_legal order by area, exercicio")
+        saida = []
+        for nome in ("educacao", "saude"):
+            anos = [{"ano": r["exercicio"], "pct": round(r["pct_aplicado"], 2),
+                     "aplicado": None if r["aplicado"] is None else round(r["aplicado"], 2),
+                     "minimo": r["pct_minimo"], "bimestre": None if r["bimestre"] == 6 else r["bimestre"]}
+                    for r in linhas if r["area"] == nome]
+            completos = [a for a in anos if a["bimestre"] is None]
+            if not completos:
+                continue
+            ultimo = completos[-1]
+            # o mínimo a mostrar é o do último ano completo; ano sem o mínimo declarado usa o mesmo
+            minimo = next((a["minimo"] for a in reversed(completos) if a["minimo"] is not None), None)
+            if minimo is None:
+                continue
+            saida.append({
+                "area": nome, "minimo": minimo, "ano": ultimo["ano"], "pct": ultimo["pct"],
+                "aplicado": ultimo["aplicado"],
+                "menor": min(a["pct"] for a in completos), "maior": max(a["pct"] for a in completos),
+                "completos": len(completos),
+                "abaixo": [a["ano"] for a in completos if a["pct"] < (a["minimo"] or minimo)],
+                "anos": [{k: a[k] for k in ("ano", "pct", "aplicado", "bimestre")} for a in anos]})
+        return saida
+
     def inicio(self) -> dict:
         """A aba Início (D44): quem mais recebeu da prefeitura, quanto das emendas chegou, pedidos parados
         na Câmara, partidos e bairros que mais pedem e a folha perto do limite. Tudo com a data do dado."""
@@ -675,5 +706,6 @@ class Consulta:
             "limite_pessoal": self._q("select * from core.limite_pessoal order by exercicio desc, periodo desc"),
             "resultado_anual": self._q("select * from core.resultado_anual order by exercicio desc"),
             "areas": self._areas(self._prefeitura()),
+            "minimos": self._minimos(),
             "fontes": self._fontes(["siconfi", "tce"]),
         })

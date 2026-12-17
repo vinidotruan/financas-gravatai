@@ -6,7 +6,7 @@ import { BlocoPadrao, ColunasAno } from '../componentes/padrao'
 import { Carregado, Fontes, Rodape, Topo } from '../componentes/pecas'
 import { dados } from '../dados'
 import { brl, brlCurto, brlMi, data, frasePadrao, pctDireto } from '../formato'
-import type { AreasGasto, LimitePessoal, ResultadoAnual } from '../tipos'
+import type { AreasGasto, LimitePessoal, MinimoLegal, ResultadoAnual } from '../tipos'
 
 /** Valor curto para caber em cima da coluna: "R$ 344 mi", "R$ 23,9 mi", "R$ 380 mil". */
 function valorColuna(v: number): string {
@@ -97,6 +97,72 @@ function Areas({ a }: { a: AreasGasto }) {
               pontos={area.anos.filter((x) => x.pct != null).map((x) => ({ ano: x.ano, valor: x.pct as number, parcial: parcial(x.ano) }))} />}
         </BlocoPadrao>
       )}
+    </>
+  )
+}
+
+const FIM_DO_BIMESTRE = ['fevereiro', 'abril', 'junho', 'agosto', 'outubro', 'dezembro']
+// embaixo da coluna só cabe uma linha curta na versão compacta do gráfico
+const FIM_CURTO = ['fev.', 'abr.', 'jun.', 'ago.', 'out.', 'dez.']
+
+const TEXTO_MINIMO: Record<MinimoLegal['area'], { titulo: string; onde: string; lei: string; conta: string }> = {
+  educacao: {
+    titulo: 'Educação', onde: 'no ensino', lei: 'Constituição Federal, art. 212',
+    conta: 'Do lado do gasto só entra a manutenção e desenvolvimento do ensino: salário de professor, escola, transporte e material escolar. Merenda e aposentadoria ficam de fora.',
+  },
+  saude: {
+    titulo: 'Saúde', onde: 'na saúde', lei: 'Lei Complementar 141/2012, art. 7º',
+    conta: 'Do lado do gasto só entram as ações e serviços públicos de saúde pagos com dinheiro de impostos. O que é pago com repasse do SUS fica de fora.',
+  },
+}
+
+/** Os mínimos da lei em educação (25%) e saúde (15%), ano a ano, com a linha do mínimo (D49).
+ *  O número é o que a prefeitura declara ao Tesouro; o gráfico descreve e não julga. */
+function Minimos({ lista }: { lista: MinimoLegal[] }) {
+  return (
+    <>
+      {lista.map((m) => {
+        const t = TEXTO_MINIMO[m.area]
+        const minimo = pctDireto(m.minimo, 0)
+        const aberto = m.anos.find((x) => x.bimestre !== null)
+        let frase = `Em ${m.ano}, a prefeitura declarou ter aplicado ${pctDireto(m.pct)} da receita de impostos ${t.onde}`
+          + `${m.aplicado != null ? ` (${brlCurto(m.aplicado)})` : ''}. O mínimo da lei é ${minimo}.`
+        if (m.completos > 1) frase += ` Nos ${m.completos} anos completos, ficou entre ${pctDireto(m.menor)} e ${pctDireto(m.maior)}.`
+        if (m.abaixo.length) frase += ` Abaixo do mínimo em ${m.abaixo.join(', ')}.`
+        return (
+          <BlocoPadrao key={m.area}
+            pergunta={`${t.titulo}: a prefeitura aplicou o mínimo de ${minimo} dos impostos?`}
+            mudou={frase}
+            metodo={<>
+              <p>
+                A lei manda o município aplicar {t.onde} pelo menos {minimo} do que arrecada com impostos, contando
+                os repasses de impostos que recebe do estado e da União ({t.lei}).
+              </p>
+              <p>
+                O percentual é o que a própria prefeitura declara ao Tesouro Nacional no fechamento do ano
+                (RREO, Anexo 14, 6º bimestre). Quem confere a conta e julga se o mínimo foi cumprido é o TCE-RS,
+                e o número dele pode ser outro.
+              </p>
+              <p>
+                {t.conta} Por isso o percentual não bate com a "Parte do total" do bloco acima, que divide tudo
+                o que a prefeitura pagou na área por tudo o que ela pagou no ano.
+              </p>
+              {aberto && (
+                <p>
+                  O ano hachurado ({aberto.ano}) vai até {FIM_DO_BIMESTRE[(aberto.bimestre as number) - 1]}. O mínimo
+                  vale para o ano inteiro, então ele não entra na frase nem na comparação.
+                </p>
+              )}
+            </>}>
+            <ColunasAno compacto formato={(n) => pctDireto(n)} rotuloValor={`Receita de impostos aplicada ${t.onde}`}
+              referencia={{ valor: m.minimo, rotulo: 'Mínimo da lei' }}
+              pontos={m.anos.map((x) => ({
+                ano: x.ano, valor: x.pct,
+                parcial: x.bimestre !== null ? `até ${FIM_CURTO[x.bimestre - 1]}` : null,
+              }))} />
+          </BlocoPadrao>
+        )
+      })}
     </>
   )
 }
@@ -207,6 +273,7 @@ export function TelaContas() {
             return (
               <>
                 {c.areas && <Areas a={c.areas} />}
+                {c.minimos.length > 0 && <Minimos lista={c.minimos} />}
                 {serie.length ? <><Medidor ultimo={serie[serie.length - 1]} /><Serie pontos={serie} /></>
                   : <p class="vazio">O SICONFI ainda não trouxe o RGF.</p>}
                 {serie.length > 0 && (

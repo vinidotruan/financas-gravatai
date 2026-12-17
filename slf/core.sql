@@ -318,7 +318,30 @@ from staging.sc_rgf;
 create or replace table core.receita as
 select try_cast(exercicio as integer) as exercicio, try_cast(periodo as integer) as periodo, anexo,
        coluna, cod_conta, conta, n(valor) as valor
-from staging.sc_rreo;
+from staging.sc_rreo
+where anexo = 'RREO-Anexo 01';
+
+-- Mínimos da lei em educação (25% da receita de impostos em ensino, Constituição art. 212) e em saúde
+-- (15%, Lei Complementar 141/2012 art. 7º), como a prefeitura declara no RREO Anexo 14 (D49). Uma linha
+-- por ano e área, do último bimestre publicado: o mínimo é anual, e só o 6º bimestre fecha a conta.
+-- cod_conta e coluna conferidos nos 29 bimestres de 2022 a 2026.
+create or replace table core.minimo_legal as
+with linhas as (
+  select try_cast(exercicio as integer) as exercicio, try_cast(periodo as integer) as bimestre,
+         case cod_conta
+           when 'MinimoAnualDasReceitasDeImpostosNaManutencaoEDesenvolvimentoDoEnsinoDemonstrativoSimplificado' then 'educacao'
+           when 'AplicacaoTotalDasDespesasComAcoesEServicosPublicosDeSaude' then 'saude' end as area,
+         coluna, n(valor) as valor
+  from staging.sc_rreo
+  where anexo = 'RREO-Anexo 14'),
+ultimo as (select exercicio, area, max(bimestre) as bimestre from linhas where area is not null group by 1, 2)
+select l.exercicio, l.bimestre, l.area,
+       max(l.valor) filter (where l.coluna ilike 'Valor Apurado%') as aplicado,
+       max(l.valor) filter (where l.coluna ilike '% Mínimo a Aplicar%') as pct_minimo,
+       max(l.valor) filter (where l.coluna ilike '% Aplicado%') as pct_aplicado
+from linhas l join ultimo u on u.exercicio = l.exercicio and u.area = l.area and u.bimestre = l.bimestre
+group by 1, 2, 3
+having max(l.valor) filter (where l.coluna ilike '% Aplicado%') is not null;
 
 -- Despesa com pessoal sobre a RCL, uma linha por quadrimestre, pra tela de Contas.
 -- cod_conta e coluna conferidos nos 14 quadrimestres de 2022 a 2026 (RGF-Anexo 01, Poder Executivo).

@@ -840,8 +840,9 @@ nome sem acento, ano pela data), e bateram ao centavo em Educação, Saúde, San
 Segurança Pública, em todos os anos. As 13 opções do seletor foram abertas nos dois botões, em 360 px,
 claro e escuro, sem rótulo sobreposto. O `slf conferir` passou na exportação pública.
 
-**Ficou de fora.** Os mínimos constitucionais (25% da receita de impostos em educação, 15% em saúde):
-estão no RREO Anexos 08 e 12 do SICONFI, que a coleta ainda não busca. Somar o Hospital Centenário à
+**Ficou de fora.** Os mínimos constitucionais (25% da receita de impostos em educação, 15% em saúde),
+que entraram depois, na D49 (o texto original dizia que estavam nos Anexos 08 e 12 do RREO; a API do
+SICONFI não traz esses anexos para o município, e os mínimos vêm do Anexo 14). Somar o Hospital Centenário à
 Saúde da prefeitura: pede conferir repasses entre os dois para não contar duas vezes. Valor por
 habitante e correção pela inflação.
 
@@ -849,6 +850,59 @@ habitante e correção pela inflação.
 `Consulta._areas` em `slf/consultas.py`, nos campos `contas.areas` e `inicio.areas`; `Areas` em
 `front/src/telas/contas.tsx` e em `front/src/telas/inicio.tsx`; testes em `tests/test_tce.py` e
 `tests/test_api.py`.
+
+### D49 · Mínimos da lei em educação e saúde · 17/12/2026 · vale
+
+**Problema.** A D48 mostra quanto a prefeitura pagou em cada área, mas não responde à pergunta que a lei
+faz: o município aplicou em ensino pelo menos 25% da receita de impostos (Constituição, art. 212) e em
+saúde pelo menos 15% (Lei Complementar 141/2012, art. 7º)? O Ruan pediu essa vista.
+
+**O que os dados mostraram.** A API do SICONFI devolve zero linha do RREO Anexo 08 (ensino) e do
+Anexo 12 (saúde) para São Leopoldo. O Anexo 14, o demonstrativo simplificado do RREO, traz os dois
+mínimos prontos em todos os 29 bimestres de 2022 a 2026: o valor aplicado, o percentual mínimo e o
+percentual aplicado. No fechamento de cada ano (6º bimestre):
+
+| Ano | Ensino (mínimo 25%) | Saúde (mínimo 15%) |
+|---|---|---|
+| 2022 | 25,68% | 31,82% |
+| 2023 | 25,96% | 32,24% |
+| 2024 | 25,01% | 30,55% |
+| 2025 | 25,03% | 32,05% |
+| 2026, até o 5º bimestre | 23,27% | 34,80% |
+
+Os bimestres do meio do ano têm valores que oscilam (a saúde de 2024 cai do 1º para o 2º bimestre), e o
+mínimo é anual: só o fechamento responde à pergunta.
+
+**Decisão.**
+
+1. O coletor do SICONFI passa a pedir também o `RREO-Anexo 14`, no mesmo arquivo `rreo.json`. Mesma
+   fonte, mesma API, um anexo a mais; a coleta local do SICONFI levou 1 min 30 s.
+2. `core.receita` fica só com o Anexo 01, para o `core.resultado_anual` não mudar.
+3. `core.minimo_legal` guarda uma linha por ano e área (`educacao`, `saude`), do último bimestre
+   publicado: `aplicado`, `pct_minimo`, `pct_aplicado`. As contas são
+   `MinimoAnualDasReceitasDeImpostosNaManutencaoEDesenvolvimentoDoEnsinoDemonstrativoSimplificado` e
+   `AplicacaoTotalDasDespesasComAcoesEServicosPublicosDeSaude`.
+4. Na aba Contas, depois do gasto por área, um Bloco de padrão (D46) para cada mínimo: colunas por ano
+   com a linha do mínimo, a frase com o último ano completo, o mínimo e a faixa dos anos completos, e a
+   lista dos anos completos abaixo do mínimo, se houver. Ano completo é o que tem o 6º bimestre; o ano
+   aberto fica hachurado e fora da frase.
+5. A tela diz "a prefeitura declarou": o número é dela, enviado ao Tesouro. Quem confere e julga o
+   cumprimento é o TCE-RS. Sem cor de alerta e sem palavra de causa.
+6. Sem o Anexo 14 no raw (coleta de antes desta decisão), a tabela fica vazia e a tela não mostra os
+   blocos.
+
+**Conferência.** Os dez pares de ano e área do banco local bateram com a resposta da API ao centavo e à
+segunda casa do percentual. O teste do `core.resultado_anual` passou sem mudar. A tela foi aberta
+pelo toque (Início > "Comparar as áreas ano a ano") em 360 px, claro e escuro, sem rótulo sobreposto
+nem fora do gráfico. O `slf conferir` passou na exportação pública.
+
+**Ficou de fora.** O mínimo de 70% do FUNDEB em remuneração dos profissionais da educação (está no mesmo
+anexo: 77,35%, 85,57%, 87,74% e 83,47% de 2022 a 2025). O número apurado pelo TCE-RS, para pôr ao lado
+do declarado. O andamento bimestre a bimestre dentro do ano.
+
+**Onde está.** `ANEXOS_RREO` em `slf/coletores/siconfi.py`; `core.minimo_legal` em `slf/core.sql` (e no
+pacote público, `slf/pacote.py`); `Consulta._minimos` em `slf/consultas.py`, no campo `contas.minimos`;
+`Minimos` em `front/src/telas/contas.tsx`; testes em `tests/test_pipeline.py` e `tests/test_api.py`.
 
 ---
 

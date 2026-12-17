@@ -233,11 +233,32 @@ export interface AreasGasto {
   outras: string[]
 }
 
+/** Mínimo da lei em educação ou saúde, como a prefeitura declara no RREO Anexo 14 (D49). */
+export interface MinimoLegal {
+  area: 'educacao' | 'saude'
+  /** percentual mínimo da receita de impostos (25 ou 15) */
+  minimo: number
+  /** último ano completo (6º bimestre publicado), seu percentual e o valor aplicado */
+  ano: number
+  pct: number
+  aplicado: number | null
+  /** menor e maior percentual entre os anos completos */
+  menor: number
+  maior: number
+  completos: number
+  /** anos completos abaixo do mínimo */
+  abaixo: number[]
+  /** `bimestre` só no ano que ainda não fechou */
+  anos: { ano: number; pct: number; aplicado: number | null; bimestre: number | null }[]
+}
+
 export interface Contas {
   limite_pessoal: LimitePessoal[]
   resultado_anual: ResultadoAnual[]
   /** null sem pagamento por área no TCE-RS */
   areas: AreasGasto | null
+  /** vazio enquanto a coleta não trouxe o Anexo 14 */
+  minimos: MinimoLegal[]
   fontes: FonteRef[]
 }
 

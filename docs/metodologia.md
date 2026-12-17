@@ -218,6 +218,25 @@ refazer: `select ano, funcao, pago, 100 * pago / sum(pago) over (partition by an
 core.despesa_funcao where orgao = <prefeitura>`. Não há gasto por bairro: nenhuma fonte coletada
 classifica pagamento ou contrato por bairro.
 
+### Os mínimos da lei em educação e saúde (D49)
+
+Ficam na aba Contas, depois do gasto por área. A lei manda o município aplicar em ensino pelo menos 25%
+da receita de impostos, contando os repasses de impostos do estado e da União (Constituição, art. 212),
+e em saúde pelo menos 15% (Lei Complementar 141/2012, art. 7º).
+
+- **De onde vem.** Do RREO Anexo 14, o demonstrativo simplificado que a prefeitura envia ao Tesouro
+  (SICONFI): valor aplicado, percentual mínimo e percentual aplicado. A tabela é `core.minimo_legal`.
+- **Ano completo.** O mínimo é anual. Vale o 6º bimestre; o ano que ainda não fechou aparece hachurado,
+  com o mês do último bimestre publicado, e fica fora da frase.
+- **Não é a "Parte do total".** A base aqui é a receita de impostos, não tudo o que a prefeitura paga, e
+  do lado do gasto só entra o que a lei aceita: manutenção e desenvolvimento do ensino, e ações e
+  serviços públicos de saúde pagos com impostos.
+- **Declarado, não julgado.** O número é o da prefeitura. O TCE-RS confere as contas e decide se o
+  mínimo foi cumprido, e o número dele pode ser outro.
+
+Para refazer: `select exercicio, bimestre, area, aplicado, pct_minimo, pct_aplicado from
+core.minimo_legal order by area, exercicio`.
+
 ## Limites conhecidos
 
 - As fontes atrasam e corrigem dados; o painel mostra a data da última coleta boa de cada uma.

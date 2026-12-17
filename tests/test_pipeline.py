@@ -129,8 +129,14 @@ def test_pessoa_fisica_vale_para_todos_os_contratos_do_fornecedor(banco):
 def test_contas(banco):
     assert _um(banco, "select exercicio, periodo, pct_rcl, limite_alerta, limite_prudencial, limite_maximo "
                       "from core.limite_pessoal") == (2024, 3, 40.4, 48.6, 51.3, 54.0)
-    # o coletor pede só o RREO Anexo 01
+    # o coletor pede os Anexos 01 e 14 do RREO; a receita fica só com o 01
     assert _um(banco, "select count(*), count(distinct anexo) from core.receita") == (4, 1)
+    assert _um(banco, "select count(*), count(distinct anexo) from staging.sc_rreo") == (28, 2)
+    # mínimos da lei (D49): uma linha por ano e área, do último bimestre publicado
+    assert _todos(banco, "select exercicio, bimestre, area, pct_minimo, pct_aplicado from core.minimo_legal "
+                         "order by area, exercicio") == [
+        (2024, 6, "educacao", 25, 24.5), (2025, 6, "educacao", 25, 25.03), (2026, 2, "educacao", 25, 19.75),
+        (2024, 6, "saude", 15, 30.55), (2025, 6, "saude", 15, 32.05), (2026, 2, "saude", 15, 32.97)]
     assert _um(banco, "select exercicio, bimestre, receita_realizada, despesa_paga from core.resultado_anual") \
         == (2024, 6, 1_500_000_000, 1_400_000_000)
 

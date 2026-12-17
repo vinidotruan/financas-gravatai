@@ -70,7 +70,7 @@ fontes -> coletores -> data/raw (imutável) -> staging (DuckDB) -> core -> sinai
 | `docs/replicar.md` | Como montar o painel para outra cidade: critérios de escolha de fonte e passo a passo |
 | `docs/metodologia.md` | Do dado bruto ao sinal, resultado repetível (D43), como refazer as contas e cada regra (um teste confere a versão) |
 | `front/src/telas/inicio.tsx` | A aba Início, primeira do site (D44): seis cartões-pergunta lidos de `/api/inicio` (`inicio.json`); componentes em `componentes/cartoes.tsx` |
-| `front/src/componentes/padrao.tsx` | Bloco de padrão (D46): `BlocoPadrao` (pergunta, frase do que mudou, gráfico, "Como foi calculado") e `ColunasAno` (colunas por ano, ano parcial hachurado). Usado em Fichas > Fornecedores (concentração), Emendas e Pedidos; o cartão "Quem mais recebeu" do Início usa só o `ColunasAno compacto`. O Início abre com os quatro padrões dos pagamentos a empresas (D47: total por ano, dezembro, primeiro semestre e recorrência), vindos de `inicio.recebeu.padroes`. Contas abre com o gasto por área (D48: `core.despesa_funcao`, `contas.areas`), com seletor de área e os botões "Valor pago" e "Parte do total". A frase só compara anos completos e nunca aponta causa |
+| `front/src/componentes/padrao.tsx` | Bloco de padrão (D46): `BlocoPadrao` (pergunta, frase do que mudou, gráfico, "Como foi calculado") e `ColunasAno` (colunas por ano, ano parcial hachurado). Usado em Fichas > Fornecedores (concentração), Emendas e Pedidos; o cartão "Quem mais recebeu" do Início usa só o `ColunasAno compacto`. O Início abre com os quatro padrões dos pagamentos a empresas (D47: total por ano, dezembro, primeiro semestre e recorrência), vindos de `inicio.recebeu.padroes`. Contas abre com o gasto por área (D48: `core.despesa_funcao`, `contas.areas`), com seletor de área e os botões "Valor pago" e "Parte do total". Em seguida vêm os mínimos da lei em educação (25%) e saúde (15%) (D49: `core.minimo_legal`, `contas.minimos`), com a linha do mínimo no gráfico. A frase só compara anos completos e nunca aponta causa |
 | `slf/pacote.py` | Pacote de dados abertos: tabelas tratadas em Parquet, modo público, com proveniência (`slf pacote`, D43) |
 | `slf/coletores/*.py` (`tce`: TCE-RS, empenhos e pagamentos por órgão e ano, D44) | Um coletor por fonte. Grava via `raw.Coleta` e só marca `_OK` no fim |
 | `slf/raw.py` | `data/raw/{fonte}/{AAAA-MM-DDTHHMMSS}/*.json` + `manifest.jsonl` (url, params, sha256, linhas) |
@@ -146,6 +146,8 @@ fora do objeto e R09 piso de 70% em investimento (portal), R10 a R13 (cadastro d
 - Pontos que não foram conferidos ao vivo:
   - Parâmetro `no_anexo=RREO-Anexo 01` no coletor do SICONFI. Se o RREO vier vazio, testar sem ele
     e filtrar o anexo no core.
+    (O coletor pede os Anexos 01 e 14, este para os mínimos de educação e saúde, D49; os Anexos 08 e 12
+    não vêm na API para o município.)
   - Limite de `tamanhoPagina` e da janela de datas na API de consulta do PNCP.
   - Valores reais de `tipo_relatorio_gestao_novo` (a R03 procura "final" no texto).
   - Nomes das colunas de RCL e de "% sobre a RCL" no RGF Anexo 01, pra tela de contas.
@@ -163,7 +165,8 @@ Telas (a "opção C" escolhida no desenho): **Sinais** (lista por severidade, fi
 **detalhe do sinal** (o que foi visto, regra, pode ser normal se, como verificar, fontes, revisão) ->
 **rastro da emenda** (do parlamentar ao valor transferido e executado, com o valor de cada fonte lado a lado)
 -> **fichas** de parlamentar e fornecedor; mais **Contas** (gasto da prefeitura por área, ano a ano,
-pela função orçamentária do TCE-RS, D48; pessoal sobre RCL com os limites da LRF: 48,6%, 51,3%, 54%)
+pela função orçamentária do TCE-RS, D48; mínimos da lei em educação e saúde, do RREO Anexo 14, D49;
+pessoal sobre RCL com os limites da LRF: 48,6%, 51,3%, 54%)
 e **Fontes** (data do último dado bom).
 
 Requisitos:

@@ -8,6 +8,9 @@ from ..http import Cliente
 from ..raw import Coleta
 
 BASE = "https://apidatalake.tesouro.gov.br/ords/siconfi/tt"
+# Anexo 01: receita e despesa do ano. Anexo 14 (demonstrativo simplificado): os mínimos de educação e
+# saúde (D49). Os anexos 08 e 12, de onde eles saem, não vêm na API para o município.
+ANEXOS_RREO = ("RREO-Anexo 01", "RREO-Anexo 14")
 
 
 def _todas(cli: Cliente, endpoint: str, params: dict) -> list:
@@ -33,9 +36,10 @@ def coletar() -> Coleta:
                     "an_exercicio": ano, "in_periodicidade": "Q", "nr_periodo": periodo,
                     "co_tipo_demonstrativo": "RGF", "co_poder": "E", "id_ente": cfg["ibge"]})
             for periodo in range(1, 7):
-                rreo += _todas(cli, "rreo", {
-                    "an_exercicio": ano, "nr_periodo": periodo, "co_tipo_demonstrativo": "RREO",
-                    "no_anexo": "RREO-Anexo 01", "id_ente": cfg["ibge"]})
+                for anexo in ANEXOS_RREO:
+                    rreo += _todas(cli, "rreo", {
+                        "an_exercicio": ano, "nr_periodo": periodo, "co_tipo_demonstrativo": "RREO",
+                        "no_anexo": anexo, "id_ente": cfg["ibge"]})
             print(f"  siconfi: {ano} ok")
         col.salvar("rgf", rgf, f"{BASE}/rgf")
         col.salvar("rreo", rreo, f"{BASE}/rreo")
