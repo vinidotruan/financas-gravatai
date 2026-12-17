@@ -1,57 +1,57 @@
 # Município analisado. Para outra cidade, troque estes campos e a lista de órgãos (docs/replicar.md).
-nome: São Leopoldo
+nome: Gravataí
 uf: RS
-ibge: 4318705
-cnpj_municipio: "89814693000160"
+ibge: 4309209
+cnpj_municipio: "87890992000158"
+# igual ao de São Leopoldo, para os gráficos ano a ano cobrirem os mesmos anos
 inicio: 2022-01-01
 # fuso da cidade: a hora das coletas e a data de referência seguem ele, não o UTC do GitHub
 fuso: America/Sao_Paulo
 
 # Câmara de Vereadores: pedidos de providência e indicações, pelo JSON que o site da Câmara usa.
-# São Leopoldo usa o Legiflow; o endereço da API aparece no próprio site (docs/replicar.md).
-camara:
-  sistema: legiflow
-  api: https://api.camarasaoleopoldo.rs.gov.br
-  site: https://www.camarasaoleopoldo.rs.gov.br
+# Gravataí: sistema ainda não confirmado (fase 3). A antiga seção apontava para a Câmara de
+# São Leopoldo e foi retirada para não coletar dado de outra cidade; sem seção, o coletor pula a Câmara.
+# camara:
+#   sistema: legiflow
+#   api: https://...
+#   site: https://...
 
-# Órgãos cujas compras entram no PNCP. CNPJs conferidos em 18/11/2026 no cadastro do PNCP
-# (/api/pncp/v1/orgaos/{cnpj}/unidades): todas as unidades ficam em São Leopoldo.
+# Órgãos cujas compras entram no PNCP. CNPJs conferidos em 17/12/2026 no cadastro do PNCP
+# (/api/pncp/v1/orgaos?razaoSocial=gravatai e /api/pncp/v1/orgaos/{cnpj}/unidades): todas as unidades
+# ficam em Gravataí (IBGE 4309209). O IPG e o ISSEG aparecem com CNPJ próprio no PNCP e têm unidade
+# na cidade; entram aqui. A busca por siglas (SAAE, SEMAE, DMAE, FUNDARC, DEMHAB, FMRRC) não achou
+# autarquia de água nem fundação com CNPJ próprio: FUNDARC e DEMHAB são unidades do CNPJ da prefeitura.
 orgaos_pncp:
-  - cnpj: "89814693000160"
-    nome: Prefeitura Municipal de São Leopoldo
-  - cnpj: "92931245000150"
-    nome: Fundação Hospital Centenário
-  - cnpj: "50144885000170"
-    nome: Fundação Municipal de Saúde de São Leopoldo
-  - cnpj: "88368386000130"
-    nome: SEMAE (Serviço Municipal de Água e Esgotos)
-  - cnpj: "88369426000168"
-    nome: Câmara Municipal de São Leopoldo
+  - cnpj: "87890992000158"
+    nome: Prefeitura Municipal de Gravataí   # 95 unidades, todas em Gravataí (17/12/2026)
+  - cnpj: "12195662000143"
+    nome: Fundo Municipal de Saúde de Gravataí   # 1 unidade, em Gravataí (17/12/2026)
+  - cnpj: "88145735000154"
+    nome: Câmara Municipal de Gravataí   # 8 unidades, todas em Gravataí (17/12/2026)
+  - cnpj: "01455352000102"
+    nome: IPG (Instituto de Previdência dos Servidores Municipais de Gravataí)   # 9 unidades, todas em Gravataí (17/12/2026)
+  - cnpj: "34798190000156"
+    nome: ISSEG (Instituto de Saúde dos Servidores de Gravataí)   # 2 unidades, em Gravataí (17/12/2026)
 
-# Sem nenhuma unidade cadastrada no PNCP em 18/11/2026, então nunca publicaram nada lá.
-# Descomente se começarem a publicar (cada órgão custa umas 60 chamadas por coleta).
-#  - cnpj: "16814479000130"
-#    nome: Fundação Centro de Eventos São Leopoldo
-#  - cnpj: "89814693000240"
-#    nome: Município de São Leopoldo (filial 0002)
-#  - cnpj: "89814693000321"
-#    nome: Município de São Leopoldo (filial 0003)
-#  - cnpj: "89814693000402"
-#    nome: Município de São Leopoldo (filial 0004)
-#  - cnpj: "89814693000593"
-#    nome: Município de São Leopoldo (filial 0005)
+# Sem nenhuma unidade cadastrada no PNCP em 17/12/2026 (/unidades devolveu 404), então nunca
+# publicaram nada lá. Descomente se começarem a publicar (cada órgão custa dezenas de chamadas por coleta).
+#  - cnpj: "87890992000239"
+#    nome: Município de Gravataí (filial 0002)
+#  - cnpj: "87890992000310"
+#    nome: Município de Gravataí (filial 0003)
+#  - cnpj: "87890992000409"
+#    nome: Município de Gravataí (filial 0004)
+#  - cnpj: "87890992000581"
+#    nome: Município de Gravataí (filial 0005)
+# Fora da lista por não ser órgão público: 05151214000182 ASSOCIACAO MONTANHISMO GRAVATAI
+# (associação privada, também sem unidades no PNCP).
 
-# TCE-RS, despesa orçamentária por empenhos (D44): código de cada órgão no Tribunal, conferido em 19/11/2026
-# em dados.tce.rs.gov.br. A Fundação Municipal de Saúde não tem arquivo próprio; o instituto de
-# previdência (58706) fica de fora: é quase todo benefício pago a aposentados e pensionistas, com CPF.
-tce_rs:
-  prefeitura: 58700   # o órgão do cartão "quem mais recebeu da prefeitura" no Início
-  orgaos:
-    - codigo: 58700
-      nome: Prefeitura Municipal de São Leopoldo
-    - codigo: 58701
-      nome: Câmara Municipal de São Leopoldo
-    - codigo: 58702
-      nome: SEMAE
-    - codigo: 58704
-      nome: Fundação Hospital Centenário
+# TCE-RS, despesa orçamentária por empenhos (D44): código de cada órgão no Tribunal.
+# Gravataí: preenchido na fase 2 (códigos conferidos no TCE-RS: 49100 prefeitura, 49101 Câmara,
+# 88405 ISSEG; 49104 IPG fica de fora por ter CPF de aposentados e pensionistas).
+# A seção de São Leopoldo foi retirada para não coletar dado de outra cidade.
+# tce_rs:
+#   prefeitura: 49100
+#   orgaos:
+#     - codigo: 49100
+#       nome: Prefeitura Municipal de Gravataí

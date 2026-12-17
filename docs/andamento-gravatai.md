@@ -14,6 +14,13 @@ Só trabalho local: nada publicado. Dados da cidade em `config/ente.yaml`.
 
 ## Fase 1: a cidade e as fontes nacionais
 
-- Feito: a preencher.
-- Falta: a preencher.
-- Travou: a preencher.
+- Feito (17/12/2026): `config/ente.yaml` com Gravataí (IBGE 4309209, CNPJ 87890992000158, início
+  2022-01-01). `orgaos_pncp` com 5 órgãos, todos com unidade só em Gravataí no cadastro do PNCP
+  (prefeitura 95 unidades, Fundo de Saúde 1, Câmara 8, IPG 9, ISSEG 2); as 4 filiais do CNPJ da
+  prefeitura ficam comentadas (404, sem unidade). Coletas boas: `transferegov` (238 linhas, 29 planos
+  de ação, igual à consulta direta na fonte), `siconfi` (19.974 linhas), `congresso` (2.262 linhas).
+  `uv run pytest` 210 passando e `uv run ruff check .` ok antes do commit.
+- Falta: `pncp` (coleta em segundo plano, iniciada 03:19; saída em `data/pncp-coleta.log`).
+- Travou: o agente gratuito parou às 03:21 por limite de uso do modelo; o orquestrador (Finanças SL)
+  conferiu e fechou a fase. Seções `camara` (fase 3) e `tce_rs` (fase 2) ficam comentadas até lá,
+  para não coletar dado de São Leopoldo.
