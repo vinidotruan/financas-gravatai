@@ -24,3 +24,13 @@ Só trabalho local: nada publicado. Dados da cidade em `config/ente.yaml`.
 - Travou: o agente gratuito parou às 03:21 por limite de uso do modelo; o orquestrador (Finanças SL)
   conferiu e fechou a fase. Seções `camara` (fase 3) e `tce_rs` (fase 2) ficam comentadas até lá,
   para não coletar dado de São Leopoldo.
+
+## Fase 2: quem recebeu dinheiro da prefeitura (TCE-RS)
+
+- Feito (17/12/2026): seção `tce_rs` com 49100 (prefeitura), 49101 (Câmara) e 88405 (ISSEG); o IPG
+  (49104) fica de fora pelo CPF de aposentados e pensionistas. `uv run slf coletar tce`: 5 arquivos
+  por órgão (2022 a 2026), 47,1 MB + 1,0 MB + 1,9 MB, `ausentes.json` vazio.
+- Falta: `uv run slf atualizar` (só depois que a coleta do PNCP terminar) e conferir os números.
+- Travou: o modelo local (Ollama, qwen3.5 9b) não executou a fase: o servidor carrega o modelo com
+  contexto de 4.096 tokens, pequeno demais para o agente. O orquestrador fez esta fase direto.
+

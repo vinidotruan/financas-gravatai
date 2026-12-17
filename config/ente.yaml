@@ -46,12 +46,16 @@ orgaos_pncp:
 # Fora da lista por não ser órgão público: 05151214000182 ASSOCIACAO MONTANHISMO GRAVATAI
 # (associação privada, também sem unidades no PNCP).
 
-# TCE-RS, despesa orçamentária por empenhos (D44): código de cada órgão no Tribunal.
-# Gravataí: preenchido na fase 2 (códigos conferidos no TCE-RS: 49100 prefeitura, 49101 Câmara,
-# 88405 ISSEG; 49104 IPG fica de fora por ter CPF de aposentados e pensionistas).
-# A seção de São Leopoldo foi retirada para não coletar dado de outra cidade.
-# tce_rs:
-#   prefeitura: 49100
-#   orgaos:
-#     - codigo: 49100
-#       nome: Prefeitura Municipal de Gravataí
+# TCE-RS, despesa orçamentária por empenhos (D44): código de cada órgão no Tribunal, conferido em 17/12/2026
+# em dados.tce.rs.gov.br/dados/auxiliar/orgaos_auditados_rs.csv. O instituto de previdência (49104, IPG)
+# fica de fora: é quase todo benefício pago a aposentados e pensionistas, com CPF, mesmo motivo do
+# instituto de São Leopoldo.
+tce_rs:
+  prefeitura: 49100   # o órgão do cartão "quem mais recebeu da prefeitura" no Início
+  orgaos:
+    - codigo: 49100
+      nome: Prefeitura Municipal de Gravataí
+    - codigo: 49101
+      nome: Câmara Municipal de Gravataí
+    - codigo: 88405
+      nome: ISSEG (Instituto de Saúde dos Servidores de Gravataí)
