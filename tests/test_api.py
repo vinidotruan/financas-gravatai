@@ -422,3 +422,63 @@ def test_api_diagnostico_e_caminho_malicioso(cliente_diag):
         assert cliente_diag.get(f"/api/diagnostico/2026-11-20T061003-coleta/{ruim}").status_code == 404
     for ruim_id in ("..", "x", "2026-11-20T061003-outra"):
         assert cliente_diag.get(f"/api/diagnostico/{ruim_id}/eventos.jsonl").status_code == 404
+
+
+# ===== Concentração dos pagamentos a empresas por ano (D46) =====
+
+def test_inicio_concentracao_por_ano(cliente):
+    _referencia_em("2026-11-19T10:00:00")
+    r = cliente.get("/api/inicio").json()["recebeu"]
+    # 2025: as duas empresas (400 mil e 200 mil); o ano do cartão não conta pessoa física nem repasse
+    assert r["total_empresas"] == 600000
+    assert r["concentracao"]["anos"] == [
+        {"ano": 2024, "empresas": 2, "total_empresas": 1009999, "top10": 1009999, "pct_top10": 100.0, "ate": None},
+        {"ano": 2025, "empresas": 2, "total_empresas": 600000, "top10": 600000, "pct_top10": 100.0, "ate": None},
+        {"ano": 2026, "empresas": 2, "total_empresas": 100000, "top10": 100000, "pct_top10": 100.0,
+         "ate": "2026-02-20"},
+    ]
+
+
+def test_inicio_concentracao_sem_tres_anos_completos(cliente):
+    c = cliente.get("/api/inicio").json()["recebeu"]["concentracao"]
+    assert (c["mediana"], c["destaque"]) == (None, None)
+
+
+def test_inicio_concentracao_fora_pessoa_fisica_e_repasse(cliente):
+    r = cliente.get("/api/inicio").json()["recebeu"]
+    # o total geral de 2025 (1.928.000) tem pessoa física e repasse; o das empresas não
+    assert r["total"] == 1928000 and r["total_empresas"] == 600000
+    ano_2025 = next(a for a in r["concentracao"]["anos"] if a["ano"] == 2025)
+    assert ano_2025["total_empresas"] == 600000 and ano_2025["empresas"] == 2
+
+
+def test_inicio_concentracao_no_publico(cliente, publico):
+    r = cliente.get("/api/inicio").json()["recebeu"]
+    assert r["total_empresas"] == 600000
+    assert [a["ano"] for a in r["concentracao"]["anos"]] == [2024, 2025, 2026]
+
+
+def _anos(*pcts, parcial=None):
+    anos = [{"ano": 2020 + i, "pct_top10": p, "ate": None} for i, p in enumerate(pcts)]
+    if parcial is not None:
+        anos.append({"ano": 2020 + len(pcts), "pct_top10": parcial, "ate": "2026-02-27"})
+    return anos
+
+
+def test_destaque_concentracao():
+    from slf.consultas import _destaque_concentracao
+
+    # números reais: o ano parcial (2026, 49.2) fica de fora; a mediana dos quatro completos é 47.95,
+    # que round(x, 1) leva a 48.0
+    anos = [{"ano": a, "pct_top10": p, "ate": None} for a, p in
+             ((2022, 43.4), (2023, 49.4), (2024, 55.0), (2025, 46.5))]
+    anos.append({"ano": 2026, "pct_top10": 49.2, "ate": "2026-02-27"})
+    assert _destaque_concentracao(anos) == (48.0, {"ano": 2024, "pct_top10": 55.0, "min_outros": 43.4,
+                                                    "max_outros": 49.4})
+    # com dois anos completos não há mediana nem destaque
+    assert _destaque_concentracao(_anos(40.0, 60.0, parcial=50.0)) == (None, None)
+    # distância menor que 3 pontos: a mediana vem, o destaque não
+    assert _destaque_concentracao(_anos(40.0, 41.0, 42.0)) == (41.0, None)
+    # empate de distância: 2020 (30) e 2022 (50) ficam a 15 pontos da mediana dos outros; ganha o mais recente
+    d = _destaque_concentracao(_anos(30.0, 40.0, 50.0))[1]
+    assert d["ano"] == 2022 and (d["min_outros"], d["max_outros"]) == (30.0, 40.0)

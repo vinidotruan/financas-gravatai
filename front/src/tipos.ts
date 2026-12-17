@@ -271,6 +271,15 @@ export interface Inicio {
     empresas: { id: string; nome: string; valor: number }[]
     ano_corrente: number
     ate: string | null
+    /** pago a empresas no ano do cartão, sem pessoa física e sem repasse */
+    total_empresas: number
+    concentracao: {
+      /** um item por ano com empresa; `ate` só no ano parcial */
+      anos: { ano: number; empresas: number; total_empresas: number; top10: number; pct_top10: number; ate: string | null }[]
+      /** mediana do pct_top10 dos anos completos; null com menos de 3 */
+      mediana: number | null
+      destaque: { ano: number; pct_top10: number; min_outros: number; max_outros: number } | null
+    }
   } | null
   emendas: { indicado: number; transferido: number }
   parados: { dias: number; total: number; por_situacao: { situacao: string; pedidos: number }[]; sem_situacao: number }

@@ -13,6 +13,7 @@ from __future__ import annotations
 import functools
 import json
 import os
+import statistics
 import subprocess
 from datetime import date, datetime
 from decimal import Decimal
@@ -67,6 +68,27 @@ def _link(fonte: str) -> str | None:
 
 def _json(v):
     return json.loads(v) if isinstance(v, str) else v
+
+
+def _destaque_concentracao(anos: list[dict]) -> tuple[float | None, dict | None]:
+    """Mediana do pct_top10 dos anos completos e o ano que mais destoa dos outros (D46). Só com 3 anos
+    completos ou mais. O destaque é o ano cujo pct_top10 fica mais longe da mediana dos outros anos
+    completos, se a distância for de 3 pontos ou mais; no empate vale o ano mais recente."""
+    completos = [a for a in anos if a.get("ate") is None]
+    if len(completos) < 3:
+        return None, None
+    mediana = round(statistics.median(a["pct_top10"] for a in completos), 1)
+    melhor = None
+    for a in sorted(completos, key=lambda a: a["ano"]):
+        outros = [o["pct_top10"] for o in completos if o is not a]
+        distancia = abs(a["pct_top10"] - statistics.median(outros))
+        if distancia >= 3 and (melhor is None or distancia >= melhor[0]):
+            melhor = (distancia, a, outros)
+    if melhor is None:
+        return mediana, None
+    _, a, outros = melhor
+    return mediana, {"ano": a["ano"], "pct_top10": a["pct_top10"], "min_outros": min(outros),
+                     "max_outros": max(outros)}
 
 
 def _pct_direto(f: dict) -> float | None:
@@ -180,6 +202,28 @@ class Consulta:
                        for f in self._q("select fonte, coleta, coletado_em from core.fonte order by fonte")],
         })
 
+    def _concentracao(self, prefeitura: int, ano: int) -> dict:
+        """Quanto dos pagamentos a empresas (sem pessoa física e sem repasse) vai para as 10 maiores,
+        em cada ano da prefeitura. O ano sem dezembro no TCE-RS é parcial e leva a data do último pagamento."""
+        linhas = self._q("""select ano, count(*) as empresas, sum(pago) as total_empresas,
+                                   sum(pago) filter (where posicao <= 10) as top10
+                            from (select ano, pago,
+                                         row_number() over (partition by ano order by pago desc, ni) as posicao
+                                  from core.credor_ano
+                                  where orgao = ? and not pessoa_fisica and not repasse and pago > 0)
+                            group by ano order by ano""", [prefeitura])
+        completos = {r["ano"] for r in self._q("select distinct ano from core.despesa_mes where orgao = ? and mes = 12",
+                                               [prefeitura])}
+        ultimos = {r["ano"]: r["d"] for r in self._q(
+            "select ano, max(data) as d from core.despesa where orgao = ? group by ano", [prefeitura])}
+        anos = [{"ano": r["ano"], "empresas": r["empresas"], "total_empresas": r["total_empresas"],
+                 "top10": r["top10"], "pct_top10": round(100 * r["top10"] / r["total_empresas"], 1),
+                 "ate": None if r["ano"] in completos else ultimos.get(r["ano"])} for r in linhas]
+        mediana, destaque = _destaque_concentracao(anos)
+        do_ano = next((a["total_empresas"] for a in anos if a["ano"] == ano), 0.0)
+        return {"total_empresas": do_ano,
+                "concentracao": {"anos": anos, "mediana": mediana, "destaque": destaque}}
+
     def inicio(self) -> dict:
         """A aba Início (D44): quem mais recebeu da prefeitura, quanto das emendas chegou, pedidos parados
         na Câmara, partidos e bairros que mais pedem e a folha perto do limite. Tudo com a data do dado."""
@@ -206,6 +250,7 @@ class Consulta:
                 "ano_corrente": parcial or int(referencia[:4]),
                 "ate": ultimo if parcial else None,
             }
+            recebeu.update(self._concentracao(prefeitura, ano))
         emendas = self.emendas()
         parados = self._q(f"""select situacao, count(*) as pedidos from core.pedido
                               where situacao is not null
