@@ -216,8 +216,9 @@ class Consulta:
                                                [prefeitura])}
         ultimos = {r["ano"]: r["d"] for r in self._q(
             "select ano, max(data) as d from core.despesa where orgao = ? group by ano", [prefeitura])}
-        anos = [{"ano": r["ano"], "empresas": r["empresas"], "total_empresas": r["total_empresas"],
-                 "top10": r["top10"], "pct_top10": round(100 * r["top10"] / r["total_empresas"], 1),
+        # os totais saem arredondados a centavos: a soma em ponto flutuante deixa resto (…878.7300003)
+        anos = [{"ano": r["ano"], "empresas": r["empresas"], "total_empresas": round(r["total_empresas"], 2),
+                 "top10": round(r["top10"], 2), "pct_top10": round(100 * r["top10"] / r["total_empresas"], 1),
                  "ate": None if r["ano"] in completos else ultimos.get(r["ano"])} for r in linhas]
         mediana, destaque = _destaque_concentracao(anos)
         do_ano = next((a["total_empresas"] for a in anos if a["ano"] == ano), 0.0)
