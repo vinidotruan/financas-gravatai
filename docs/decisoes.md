@@ -674,6 +674,66 @@ página em `front/src/telas/diagnostico.tsx`. Design e plano em
 `docs/superpowers/specs/2026-11-19-diagnostico-e-coleta-segura-design.md` e
 `docs/superpowers/plans/2026-11-19-diagnostico-e-coleta-segura.md`.
 
+### D46 · Bloco de padrão: o que mudou, comparado com quê, como foi calculado · 16/12/2026 · vale
+
+**Problema.** O painel classificava bem (listas, rankings, selos), mas quase não mostrava padrão ao longo
+do tempo. O Ruan pediu "resultado e método, não achismo e classificação", e visual antes de texto. A
+crítica de design de 16/12 (29 de 40) trouxe ainda três pontos graves: a aba Sinais abria vazia no site
+público sem explicar por quê, o selo vermelho "Alto" aparecia na mesma linha do nome da empresa, e a
+ficha do fornecedor mostrava "Pago" maior que "Contratado" sem dizer que as fontes cobrem períodos
+diferentes.
+
+**Decisão: o bloco de padrão.** Todo padrão aparece no mesmo componente (`BlocoPadrao`), com quatro
+partes fixas, nesta ordem: a **pergunta** como título; **uma frase** do que mudou, com o número e a
+comparação; um **gráfico de colunas por ano** (`ColunasAno`); e **"Como foi calculado"**, recolhido, com
+o que entra, o que fica de fora, a fonte e o limite do dado. Regras do bloco:
+
+- A frase só compara **anos completos**. Ano parcial aparece no gráfico, hachurado e com a data até onde
+  vai, e nunca entra na frase nem na linha de referência.
+- A conta que escolhe o ano em destaque é feita no backend e testada no pytest. O front só monta a frase.
+  A exceção são somas simples sobre uma lista que a tela já carrega (emendas por ano, pedidos por ano com
+  o filtro de tema).
+- Sem palavra de causa e sem adjetivo: o bloco descreve, quem lê conclui. Sem cores de alerta.
+- Com menos de três anos completos não há destaque nem mediana. Sem nenhum ano completo, o bloco não
+  aparece.
+- Vale nos dois modos: nenhum padrão usa pessoa física nem sinal não revisado.
+- **Toda conclusão é testada nos dados antes de ir para a tela.** Duas frases desta entrega caíram no
+  teste: a concentração tinha o denominador errado na primeira conta, e os pedidos de 2022 chegaram a ser
+  dados como "ano parcial" porque o primeiro pedido de providência daquele ano é o 937. A API da Câmara
+  mostra 2021 terminando no 936: a numeração continua dentro da legislatura, e 2022 é ano inteiro.
+
+**Os três padrões desta entrega.**
+
+1. **Concentração dos pagamentos a empresas** (Fichas > Fornecedores, na ordem "Maior pago", e uma frase
+   no cartão "Quem mais recebeu" do Início). Parte do que a prefeitura pagou a empresas que ficou com as
+   10 maiores, por ano. Empresa é o credor do TCE-RS que não é pessoa física nem repasse (órgão público
+   ou banco), só no órgão prefeitura. Ano completo é o que tem pagamento em dezembro. A linha de
+   referência é a mediana dos anos completos; o destaque é o ano completo mais longe da mediana dos
+   outros, com 3 pontos ou mais de distância (empate: o mais recente). Vem em
+   `inicio.recebeu.concentracao`.
+2. **Emendas: indicado e transferido por ano de indicação** (Emendas, com o filtro em "Todos"). A frase
+   diz quanto de cada ano já chegou e o método avisa que a diferença entre anos não mede atraso.
+3. **Pedidos por ano** (Pedidos, respeitando o filtro de tema). Só o ano corrente é parcial
+   (`pedidos.cobertura`).
+
+**Decisão: os três pontos graves da crítica.** (a) Linha de lista que tem nome de empresa não carrega
+selo de gravidade nem cor de alerta: mostra só a área; a gravidade é da regra e fica no cartão e no
+cabeçalho da regra. O selo "confirmado" perdeu o vermelho, porque no site público todo sinal mostrado é
+confirmado ou encaminhado. (b) No modo público, sem sinal revisado, a aba Sinais explica que os sinais
+esperam revisão humana e mostra as regras como "O que o painel olha". (c) Na ficha do fornecedor,
+"Contratado" traz "PNCP, desde mm/aaaa" e "Pago" traz "TCE-RS, aaaa a aaaa", com a frase de que os dois
+números não se comparam direto.
+
+**Ficou de fora.** Pagamento por mês (o pico de dezembro) e contratação sem licitação por ano: os dois
+pedem agregado novo no backend e uma tela para morar. Barras por ano na ficha do fornecedor, linha do
+tempo dos sinais e recorrência por empresa. Os outros achados da crítica (19 de prioridade média e 10
+de baixa).
+
+**Onde está.** `front/src/componentes/padrao.tsx` (e as stories); `Consulta._concentracao` e
+`_destaque_concentracao` em `slf/consultas.py`; as telas `inicio.tsx`, `fichas.tsx`, `emendas.tsx`,
+`pedidos.tsx`, `sinais.tsx` e `sinal.tsx`. Plano em
+`docs/superpowers/plans/2026-12-16-vistas-de-padrao.md`.
+
 ---
 
 ## Em aberto
@@ -682,6 +742,8 @@ página em `front/src/telas/diagnostico.tsx`. Design e plano em
   contratos (cerca de 2 horas no GitHub, perto do limite de 3). Reaproveitar o que não mudou (pela data de atualização do contrato)
   cortaria o tempo e os minutos do Actions.
 - **dbt-duckdb.** Quando o core passar de uns 40 modelos.
+- **Mais padrões no bloco da D46.** Pagamento por mês (o pico de dezembro) e contratação sem licitação
+  por ano, já medidos no banco, à espera de agregado e de tela.
 - **Fontes novas.** Cadastro de CNPJ, sanções, TCE-RS e emendas estaduais nas fases seguintes.
 - **Vereador com dois cadastros.** A Câmara tem "Ver. Johnson Souza" (id 777, 13 pedidos) e "Ver.
   Diógenes Padilha de Souza (Johnson)" (id 778, 256 pedidos), que parecem a mesma pessoa. Juntar exige

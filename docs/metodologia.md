@@ -155,6 +155,28 @@ caso (ou a regra) está errado. O texto completo de cada uma está no YAML e em 
   inicial de uma parcela só; contrato por consumo ou demanda (energia, passagens, combustível).
 - **Como refutar:** os termos aditivos e o objeto do contrato.
 
+## Os padrões por ano (D46)
+
+Além dos sinais, o painel mostra três contas por ano. Cada uma aparece num bloco com a pergunta, uma frase
+do que mudou, o gráfico e o método. A frase só compara anos completos; o ano que ainda não fechou aparece
+hachurado no gráfico, com a data até onde o dado vai.
+
+- **Concentração dos pagamentos a empresas.** Para cada ano, soma-se o que a prefeitura pagou a cada
+  credor (TCE-RS, `core.credor_ano`). Entram só empresas: ficam de fora pessoa física e repasses (órgãos
+  públicos e bancos). O número é a soma das 10 maiores dividida pela soma de todas, em porcentagem com uma
+  casa. Ano completo é o que tem pagamento em dezembro. A linha de referência é a mediana dos anos
+  completos. O ano em destaque é o ano completo mais distante da mediana dos outros anos completos, e só
+  existe com três anos completos ou mais e pelo menos 3 pontos de distância. Para refazer:
+  `select ano, sum(pago) from core.credor_ano where orgao = <prefeitura> and not pessoa_fisica and not
+  repasse and pago > 0 group by ano`, e o mesmo só com as 10 maiores de cada ano.
+- **Emendas por ano de indicação.** Soma do valor indicado e do transferido (ordens bancárias do
+  Transferegov) das emendas de cada ano. Emenda recente tem menos transferido porque o repasse leva meses:
+  a diferença entre anos não mede atraso.
+- **Pedidos por ano.** Conta os pedidos de providência e as indicações pelo ano da proposição na Câmara.
+  Só o ano da data de referência é parcial. A numeração dos pedidos continua de um ano para o outro dentro
+  da legislatura (o primeiro de 2022 é o 937 porque 2021 terminou no 936), então número alto no começo
+  do ano não é falta de dado. Um pedido feito não diz se a prefeitura atendeu.
+
 ## Limites conhecidos
 
 - As fontes atrasam e corrigem dados; o painel mostra a data da última coleta boa de cada uma.
