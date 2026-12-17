@@ -33,6 +33,8 @@ export function ColunasAno(props: {
   destaque?: number
   rotuloValor: string
   rotuloParte?: string
+  /** Versão baixa, para caber dentro de um cartão que já tem outro gráfico. */
+  compacto?: boolean
 }) {
   const idRef = useRef(0)
   if (!idRef.current) idRef.current = ++contador
@@ -40,9 +42,9 @@ export function ColunasAno(props: {
   if (!pontos.length) return null
   const id = `hach-${idRef.current}`
 
-  const W = 340, L = 10, R = 330, T = 38, B = 150
+  const W = 340, L = 10, R = 330, T = 38, B = props.compacto ? 98 : 150
   const temParcial = pontos.some((p) => p.parcial)
-  const H = B + (temParcial ? 46 : 24)
+  const H = B + (temParcial ? (props.compacto ? 34 : 46) : 24)
   const topo = Math.max(...pontos.map((p) => p.valor), referencia?.valor ?? 0, 0) || 1
   const y = (v: number) => B - (Math.max(v, 0) / topo) * (B - T)
   const passo = (R - L) / pontos.length

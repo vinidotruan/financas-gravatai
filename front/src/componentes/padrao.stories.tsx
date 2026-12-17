@@ -29,6 +29,15 @@ export const AnoParcial: StoryObj = {
   ),
 }
 
+/** Versão baixa, usada dentro do cartão "Quem mais recebeu" do Início. */
+export const Compacto: StoryObj = {
+  name: 'Compacto (dentro de um cartão)',
+  render: () => (
+    <ColunasAno compacto pontos={[{ ano: 2022, valor: 43.4 }, { ano: 2023, valor: 49.4 }, { ano: 2024, valor: 55.0 }, { ano: 2025, valor: 46.5 }, { ano: 2026, valor: 49.2, parcial: 'até 27/02' }]}
+      formato={pct} referencia={{ valor: 48.0, rotulo: 'mediana dos anos completos' }} destaque={2024} rotuloValor="parte das 10 maiores" />
+  ),
+}
+
 /** Valor indicado como coluna e valor transferido preenchido por dentro. */
 export const ComParte: StoryObj = {
   name: 'Com parte (indicado e transferido)',

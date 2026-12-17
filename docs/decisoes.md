@@ -704,8 +704,9 @@ o que entra, o que fica de fora, a fonte e o limite do dado. Regras do bloco:
 
 **Os três padrões desta entrega.**
 
-1. **Concentração dos pagamentos a empresas** (Fichas > Fornecedores, na ordem "Maior pago", e uma frase
-   no cartão "Quem mais recebeu" do Início). Parte do que a prefeitura pagou a empresas que ficou com as
+1. **Concentração dos pagamentos a empresas** (Fichas > Fornecedores, na ordem "Maior pago", e o
+   gráfico em versão baixa, sem frase, no cartão "Quem mais recebeu" do Início: a frase falava de outro
+   ano dentro de um cartão que tem ano no título). Parte do que a prefeitura pagou a empresas que ficou com as
    10 maiores, por ano. Empresa é o credor do TCE-RS que não é pessoa física nem repasse (órgão público
    ou banco), só no órgão prefeitura. Ano completo é o que tem pagamento em dezembro. A linha de
    referência é a mediana dos anos completos; o destaque é o ano completo mais longe da mediana dos

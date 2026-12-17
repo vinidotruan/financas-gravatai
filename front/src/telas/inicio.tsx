@@ -1,9 +1,10 @@
 import { BarraProgresso, BarrasValor, CartaoPergunta } from '../componentes/cartoes'
 import { useCarregar } from '../componentes/carregar'
 import { MedidorLRF } from '../componentes/medidor'
+import { ColunasAno } from '../componentes/padrao'
 import { Carregado, Fontes, Rodape, Topo } from '../componentes/pecas'
 import { dados } from '../dados'
-import { brlCurto, data, fraseConcentracao, num, pct, pctDireto } from '../formato'
+import { brlCurto, data, num, pct, pctDireto } from '../formato'
 import { link } from '../rotas'
 import type { Inicio } from '../tipos'
 
@@ -18,26 +19,30 @@ function QuemMaisRecebeu({ r }: { r: Inicio['recebeu'] }) {
       </CartaoPergunta>
     )
   }
-  const frase = r.concentracao.anos.some((a) => a.ate === null) ? fraseConcentracao(r.concentracao) : null
+  const c = r.concentracao
+  const temPadrao = c.anos.some((a) => a.ate === null)
+  const um = (n: number) => pctDireto(n, 1)
   return (
     <CartaoPergunta pergunta={`Quem mais recebeu da prefeitura em ${r.ano}`} href={link.fichas('fornecedores', `pago-${r.ano}`)}
-      rotuloLink={frase ? 'Ver todas e a evolução por ano' : 'Ver todas'}>
+      rotuloLink={temPadrao ? 'Ver todas e a evolução por ano' : 'Ver todas'}>
       <span class="valor-grande">{brlCurto(r.total)}</span>
       <p class="apagado pequeno">
-        pagos no ano a empresas, pessoas e outros órgãos.{r.total_empresas > 0 ? '' : ' As cinco empresas que mais receberam:'}
+        {r.total_empresas > 0
+          ? `pagos no ano, ${brlCurto(r.total_empresas)} deles a empresas. As cinco maiores somam ${pct(r.empresas.reduce((s, e) => s + e.valor, 0) / r.total_empresas)}:`
+          : 'pagos no ano. As cinco empresas que mais receberam:'}
       </p>
-      {r.total_empresas > 0 && (
-        <p class="pequeno">
-          {brlCurto(r.total_empresas)} foram para empresas; as cinco maiores somam{' '}
-          {pct(r.empresas.reduce((s, e) => s + e.valor, 0) / r.total_empresas)}:
-        </p>
-      )}
       <BarrasValor formato={brlCurto}
         linhas={r.empresas.map((e) => ({ chave: e.id, nome: e.nome, valor: e.valor, href: link.fornecedor(e.id) }))} />
-      {frase && <p class="pequeno">{frase}</p>}
+      {temPadrao && (
+        <>
+          <p class="pequeno">Parte das 10 maiores empresas, ano a ano</p>
+          <ColunasAno compacto formato={um} rotuloValor="Parte das 10 maiores empresas" destaque={c.destaque?.ano}
+            referencia={c.mediana != null ? { valor: c.mediana, rotulo: 'mediana dos anos completos' } : undefined}
+            pontos={c.anos.map((a) => ({ ano: a.ano, valor: a.pct_top10, parcial: a.ate ? `até ${data(a.ate).slice(0, 5)}` : null }))} />
+        </>
+      )}
       <p class="apagado pequeno">
-        Sem órgãos públicos e bancos, que recebem repasses. Fonte: TCE-RS
-        {r.ate ? `; ${r.ano_corrente} vai até ${data(r.ate)}, porque a prefeitura manda os dados ao Tribunal com atraso.` : '.'}
+        Sem órgãos públicos e bancos. Fonte: TCE-RS{!temPadrao && r.ate ? `, ${r.ano_corrente} até ${data(r.ate)}` : ''}.
       </p>
     </CartaoPergunta>
   )
