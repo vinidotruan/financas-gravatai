@@ -271,8 +271,8 @@ export function TelaInicio() {
             </>
           )}
         </Carregado>
+        <Rodape />
       </main>
-      <Rodape />
     </>
   )
 }
