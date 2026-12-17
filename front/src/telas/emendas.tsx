@@ -24,10 +24,13 @@ function porAno(lista: Emenda[]): PontoAno[] {
   return [...anos.values()].sort((x, y) => x.ano - y.ano)
 }
 
-/** A frase descreve quanto de cada ano já chegou; não compara anos entre si nem aponta causa. */
-function fraseChegou(pontos: PontoAno[]): string {
+/** A frase descreve quanto de cada ano já chegou; não compara anos entre si nem aponta causa.
+    Com um ano escolhido no filtro, fala só desse ano. */
+function fraseChegou(pontos: PontoAno[], ano: number | 'todos'): string {
   const [ultimo, anterior] = [...pontos].reverse()
   const parte = (p: PontoAno) => pct(fracao(p.parte ?? 0, p.valor))
+  const escolhido = pontos.find((p) => p.ano === ano)
+  if (escolhido) return `Das emendas indicadas em ${escolhido.ano}, ${parte(escolhido)} já foi transferido.`
   return `Das emendas indicadas em ${ultimo.ano}, ${parte(ultimo)} já foi transferido.`
     + (anterior ? ` Das de ${anterior.ano}, ${parte(anterior)}.` : '')
 }
@@ -60,7 +63,7 @@ export function TelaEmendas() {
             const indicado = filtradas.reduce((s, e) => s + e.indicado, 0)
             const transferido = filtradas.reduce((s, e) => s + e.transferido, 0)
             const planos = filtradas.reduce((s, e) => s + e.planos, 0)
-            const pontos = ano === 'todos' ? porAno(lista) : []
+            const pontos = porAno(lista)
             return (
               <>
                 <div class="filtros" role="group" aria-label="Filtrar por ano">
@@ -75,12 +78,13 @@ export function TelaEmendas() {
                   <span class="apagado pequeno">{brlCurto(transferido)} já transferidos, em {num(planos)} {planos === 1 ? 'plano' : 'planos'}</span>
                 </div>
                 {pontos.length > 0 && (
-                  <BlocoPadrao pergunta="Quanto das emendas de cada ano já chegou?" mudou={fraseChegou(pontos)}
+                  <BlocoPadrao pergunta="Quanto das emendas de cada ano já chegou?" mudou={fraseChegou(pontos, ano)}
                     metodo={<>
                       <p>O ano é o da indicação da emenda. A coluna inteira é o valor indicado; a parte preenchida é o transferido, a soma das ordens bancárias registradas no Transferegov.</p>
                       <p>Emenda recente costuma ter menos transferido porque o repasse leva meses. Por isso a diferença entre os anos não mede atraso.</p>
                     </>}>
-                    <ColunasAno pontos={pontos} formato={brlCurto} rotuloValor="Indicado" rotuloParte="transferido" />
+                    <ColunasAno pontos={pontos} formato={brlCurto} rotuloValor="Indicado" rotuloParte="transferido"
+                      destaque={ano === 'todos' ? undefined : ano} />
                   </BlocoPadrao>
                 )}
                 <section class="secao">

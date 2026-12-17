@@ -104,7 +104,8 @@ export function TelaFichas({ lista, ordem }: { lista: 'parlamentares' | 'fornece
                     <option value="">Maior contratado (PNCP)</option>
                     {anos.map((a) => <option key={a} value={`pago-${a}`}>Maior pago em {a} (TCE-RS)</option>)}
                   </select>
-                  {anoPago && <BlocoConcentracao />}
+                  {/* em qualquer ordem; some durante a busca, para o resultado ficar logo abaixo do campo */}
+                  {!termo && <BlocoConcentracao />}
                   {vis.length ? (
                 <>
                   <p class="apagado pequeno">

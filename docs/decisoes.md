@@ -704,7 +704,7 @@ o que entra, o que fica de fora, a fonte e o limite do dado. Regras do bloco:
 
 **Os três padrões desta entrega.**
 
-1. **Concentração dos pagamentos a empresas** (Fichas > Fornecedores, na ordem "Maior pago", e o
+1. **Concentração dos pagamentos a empresas** (Fichas > Fornecedores, em qualquer ordem, e o
    gráfico em versão baixa, sem frase, no cartão "Quem mais recebeu" do Início: a frase falava de outro
    ano dentro de um cartão que tem ano no título). Parte do que a prefeitura pagou a empresas que ficou com as
    10 maiores, por ano. Empresa é o credor do TCE-RS que não é pessoa física nem repasse (órgão público
@@ -712,7 +712,8 @@ o que entra, o que fica de fora, a fonte e o limite do dado. Regras do bloco:
    referência é a mediana dos anos completos; o destaque é o ano completo mais longe da mediana dos
    outros, com 3 pontos ou mais de distância (empate: o mais recente). Vem em
    `inicio.recebeu.concentracao`.
-2. **Emendas: indicado e transferido por ano de indicação** (Emendas, com o filtro em "Todos"). A frase
+2. **Emendas: indicado e transferido por ano de indicação** (Emendas; com um ano no filtro, o gráfico fica e
+   destaca esse ano, como em Pedidos). A frase
    diz quanto de cada ano já chegou e o método avisa que a diferença entre anos não mede atraso.
 3. **Pedidos por ano** (Pedidos, respeitando o filtro de tema). Só o ano corrente é parcial
    (`pedidos.cobertura`).
