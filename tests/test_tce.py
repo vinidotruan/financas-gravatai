@@ -131,7 +131,8 @@ def test_padroes_de_repasse_com_nomes_reais():
     eh_repasse = lambda nome: any(re.search(p, nome, re.I) for p in dados["padroes"])  # noqa: E731
     for nome in ("INST. NACIONAL SEGURO SOCIAL", "RIO GRANDE DO SUL PODER JUDICIARIO", "BANCO DO BRASIL S/A",
                  "CAIXA ECONOMICA FEDERAL", "FUNDACAO MUNICIPAL DE SAUDE DE SAO LEOPOLDO", "PASEP",
-                 "BANRISUL SOLUCOES EM PAGAMENTOS S.A. - INSTITUICAO DE PAGAME"):
+                 "BANRISUL SOLUCOES EM PAGAMENTOS S.A. - INSTITUICAO DE PAGAME",
+                 "ISSEG - INSTITUTO DE SAUDE DOS SERVIDORES DE GRAVATAI"):
         assert eh_repasse(nome), nome
     for nome in ("GREEN CARD S/A REFEICOES COMERCIO E SERVICOS",
                  "INSTITUTO DESENVOLVIMENTO E ASSISTENCIA A SAUDE - IDEAS", "INSTALADORA ELETRICA MERCURIO",

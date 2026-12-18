@@ -87,7 +87,7 @@ function Areas({ a }: { a: AreasGasto }) {
               (lista da Portaria MOG 42/1999). Entra tudo o que a prefeitura pagou, a empresas, pessoas e outros órgãos.
             </p>
             <p>
-              Só as contas da prefeitura. Hospital Centenário, SEMAE e Câmara prestam contas à parte e não entram aqui.
+              Só as contas da prefeitura. Câmara e ISSEG prestam contas à parte e não entram aqui.
               Por isso o total é menor que a despesa paga do quadro "Receita e despesa do ano", que é a conta
               consolidada do município.
             </p>

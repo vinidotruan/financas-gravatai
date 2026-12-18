@@ -3,11 +3,12 @@
 # Um credor é repasse quando o CNPJ está em `cnpjs` ou o nome casa um dos `padroes` (regex, sem
 # diferenciar maiúsculas). A lista cresce quando um repasse aparecer entre as empresas.
 cnpjs:
-  - "93850972000156"   # IAPS, instituto de previdência dos servidores de São Leopoldo
+  - "01455352000102"   # IPG, instituto de previdência dos servidores de Gravataí
 padroes:
   - "^BANCO "                            # bancos: consignado, tarifa, retenção da folha
   - "^CAIXA ECONOMICA"                   # idem (Caixa Econômica Federal)
   - "^BANRISUL"                          # Banrisul e a Banrisul Soluções em Pagamentos (cartões de benefício)
+  - "^ISSEG"                             # Instituto de Saúde dos Servidores de Gravataí (autarquia municipal)
   - "PREVID"                             # institutos e fundos de previdência
   - "APOSENT.*PENS"                      # "instituto de aposentadorias e pensões"
   - "^FUNDACAO MUNICIPAL"                # fundações do próprio município

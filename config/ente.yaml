@@ -3,7 +3,7 @@ nome: Gravataí
 uf: RS
 ibge: 4309209
 cnpj_municipio: "87890992000158"
-# igual ao de São Leopoldo, para os gráficos ano a ano cobrirem os mesmos anos
+# início em 2022-01-01 para os gráficos ano a ano cobrirem os mesmos anos do painel original
 inicio: 2022-01-01
 # fuso da cidade: a hora das coletas e a data de referência seguem ele, não o UTC do GitHub
 fuso: America/Sao_Paulo
@@ -14,7 +14,7 @@ fuso: America/Sao_Paulo
 # sem JSON aberto; o robots.txt de 17/12/2026 proíbe /documentos e /documento, onde ficam as ementas.
 # O /DadosAbertos só oferece CSV (sem ementa e sem bairro; 3 Pedidos de Providências em 2022 e nenhum
 # depois), que não alimenta core.pedido. Sem seção, o coletor pula a Câmara e a aba Pedidos fica vazia.
-# A seção de São Leopoldo foi retirada para não coletar dado de outra cidade.
+# A seção anterior (Legiflow) foi retirada para não coletar dado de outra cidade.
 # camara:
 #   sistema: legiflow
 #   api: https://...
@@ -52,8 +52,7 @@ orgaos_pncp:
 
 # TCE-RS, despesa orçamentária por empenhos (D44): código de cada órgão no Tribunal, conferido em 17/12/2026
 # em dados.tce.rs.gov.br/dados/auxiliar/orgaos_auditados_rs.csv. O instituto de previdência (49104, IPG)
-# fica de fora: é quase todo benefício pago a aposentados e pensionistas, com CPF, mesmo motivo do
-# instituto de São Leopoldo.
+# fica de fora: é quase todo benefício pago a aposentados e pensionistas, com CPF.
 tce_rs:
   prefeitura: 49100   # o órgão do cartão "quem mais recebeu da prefeitura" no Início
   orgaos:

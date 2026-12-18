@@ -1,9 +1,11 @@
-# Finanças de São Leopoldo
+# Finanças de Gravataí
 
-Coleta Transferegov (emendas Pix), SICONFI (RGF e RREO) e PNCP (contratos, compras e aditivos da
-prefeitura, das fundações, do SEMAE e da Câmara), os pedidos dos vereadores (Câmara Municipal) e o
-cadastro de deputados e senadores (Câmara dos Deputados e Senado), monta um banco DuckDB, roda as regras
-de sinal e serve um painel pro celular. Sinais são pontos de atenção, não acusações.
+Coleta Transferegov (emendas Pix), SICONFI (RGF e RREO), PNCP (contratos, compras e aditivos da
+prefeitura, do Fundo Municipal de Saúde, do IPG, do ISSEG e da Câmara) e TCE-RS (despesa por credor da
+prefeitura, da Câmara e do ISSEG), além do cadastro de deputados e senadores (Câmara dos Deputados e
+Senado), monta um banco DuckDB, roda as regras de sinal e serve um painel pro celular. Sinais são
+pontos de atenção, não acusações. Os pedidos dos vereadores (Câmara Municipal) ficam sem coletor
+enquanto não houver fonte aberta (D52).
 
     uv sync
     (cd front && npm install && npm run build)   # front em site/ (Node do .nvmrc)

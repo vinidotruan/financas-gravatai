@@ -101,7 +101,7 @@ wheels = [
 ]
 
 [[package]]
-name = "financas-sl"
+name = "financas-gravatai"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

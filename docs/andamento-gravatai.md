@@ -50,3 +50,23 @@ Só trabalho local: nada publicado. Dados da cidade em `config/ente.yaml`.
   `inbox/` para a Câmara: isso depende de decisão dele.
 - Travou: nada.
 
+## Fase 4: o que é da cidade e não está no `ente.yaml`
+
+- Feito (17/12/2026): `slf/bairros.yaml` ficou vazio (só comentários), com a decisão D53: a malha de
+  bairros do IBGE do Censo 2022 não inclui Gravataí; o GeoServer oficial (`gm_gravatai:st_bairro`) tem
+  118 polígonos sem nome e o ARCA lista só 11 bairros. `slf/repasses.yaml`: CNPJ `01455352000102` (IPG,
+  Instituto de Previdência dos Servidores Municipais de Gravataí, conferido na BrasilAPI em 17/12/2026)
+  e padrão `^ISSEG` (Instituto de Saúde dos Servidores de Gravataí, credor que aparece nos dados do
+  TCE-RS); demais padrões revisados e mantidos. Textos: `README.md`, `pyproject.toml` (`name`
+  `financas-gravatai`, descrição), `front/package.json` (`name` `financas-gravatai-front`;
+  `package-lock.json` e `uv.lock` acompanham só o nome), título do `slf/web/index.html` e descrições
+  das fontes e contas no front trocadas para entidades de Gravataí. `slf/temas.yaml` não mudou. O que
+  sobrou de "Leopoldo": docs históricos (`CLAUDE.md`, `docs/replicar.md`, `docs/metodologia.md`,
+  `docs/superpowers/*`, `docs/decisoes.md`), comentários de código (`slf/coletores/camara.py`, story de
+  exemplo), fixtures/testes e este andamento (origem/histórico). Nenhuma tela ou texto de Gravataí
+  ficou com "Leopoldo".
+- Verificação: `uv run pytest -q` (210 testes passando) e `uv run ruff check .` ok. Sem build/export
+  nesta fase.
+- Falta: Fase 5 (conferir e montar o site local).
+- Travou: nada.
+

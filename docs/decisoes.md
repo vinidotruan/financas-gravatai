@@ -1175,6 +1175,25 @@ decidir incluir Requerimentos, as listagens com ementa de 2022 a 2026.
 **Onde.** `config/ente.yaml` (seção `camara` comentada). Nenhum código mudou; `slf/coletores/camara.py`
 continua só Legiflow e pula sem a seção.
 
+### D53 · Bairros de Gravataí ficam sem lista oficial até haver uma completa · 17/12/2026 · vale (evita inventar bairro)
+
+**Problema.** O `slf/bairros.yaml` do painel original guarda as grafias dos bairros oficiais de São
+Leopoldo usadas nas ementas dos pedidos. Para Gravataí não foi encontrada uma lista oficial completa de
+bairros: o `RS_bairros_CD2022.zip` do IBGE (malha de bairros do Censo 2022, 2.240 registros de 162
+municípios) não inclui Gravataí (IBGE 4309209); o app ARCA (`https://arca.gravatai.rs.gov.br`) lista só
+11 bairros; e o GeoServer público da prefeitura (`https://geo.gravatai.rs.gov.br/geoserver`, camada
+`gm_gravatai:st_bairro`) devolve 118 polígonos, mas o esquema só tem `id_bairro`, datas e geometria,
+sem nome, então não dá para rotular os polígonos.
+
+**Decisão.** Deixar `slf/bairros.yaml` vazio (só comentários) até existir lista oficial completa e
+conferível. Sem nomes oficiais, bairro inventado seria pior que bairro ausente; com a Câmara sem coletor
+(D52), a tabela de bairros dos pedidos também fica vazia.
+
+**O que ficou de fora.** Os 118 polígonos sem nomes e a lista parcial do ARCA.
+
+**Onde.** `slf/bairros.yaml` (vazio, com a fonte e o motivo no comentário). O processamento já trata
+arquivo vazio (`yaml.safe_load(...) or {}`).
+
 ---
 
 ## Em aberto
