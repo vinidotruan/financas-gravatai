@@ -1196,6 +1196,28 @@ arquivo vazio (`yaml.safe_load(...) or {}`).
 
 ---
 
+### D54 · No modo público, CPF nenhum, nem mascarado; CPF com pontuação fora do padrão no fim do nome marca pessoa física · 18/12/2026 · vale (LGPD)
+
+**Problema.** Na fase 5, o `slf conferir` achou 4 trechos com CPF mascarado em `site/data`: o nome de um
+credor do TCE-RS (MEI) com o CPF no fim em pontuação fora do padrão (`123456.78901`), que a macro
+`eh_pessoa_fisica` não reconhecia, e dois números de 11 dígitos em objetos de contrato (número de emenda
+e de alvará) que o `sem_cpf` mascarou como CPF.
+
+**Decisão.** (1) `eh_pessoa_fisica` passa a reconhecer, no fim do nome, 11 dígitos com pontos e traço
+opcionais em qualquer posição do padrão `000.000.000-00`; o credor vira pessoa física e o nome some no
+modo público (D40). (2) No modo público, a `Consulta` usa `sem_documento` em vez de `sem_cpf`: todo
+CPF, inteiro ou mascarado, vira `[CPF omitido]`. O modo privado continua com a máscara de sempre.
+
+**Custo.** Número de 11 dígitos que não é CPF (emenda, alvará) também vira `[CPF omitido]` no público.
+Perde-se o número, não se expõe ninguém.
+
+**Onde.** `slf/core.sql` (macro `eh_pessoa_fisica`), `slf/consultas.py` (`Consulta._limpar`), testes em
+`tests/test_tce.py`, `tests/test_privacidade.py` e `tests/test_exportar.py`. Depois da mudança, o
+`slf conferir` de `site/data` não achou nada.
+
+
+---
+
 ## Em aberto
 
 - **Coleta incremental do PNCP.** Hoje cada execução busca de novo a compra e os termos de todos os

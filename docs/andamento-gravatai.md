@@ -70,3 +70,13 @@ Só trabalho local: nada publicado. Dados da cidade em `config/ente.yaml`.
 - Falta: Fase 5 (conferir e montar o site local).
 - Travou: nada.
 
+
+## Fase 5: conferir e montar o site local
+
+- Feito (18/12/2026, parcial): `uv run slf exportar --modo publico`, `uv run slf conferir` e o build
+  estático rodaram. O primeiro `conferir` achou 4 trechos com CPF mascarado em `site/data`; a correção é
+  a D54 (CPF com pontuação fora do padrão no fim do nome marca pessoa física; no público, CPF nenhum,
+  nem mascarado). Depois dela, `conferir` sem achados e nenhum CPF em `site/data`.
+- Verificação: `uv run pytest -q` e `uv run ruff check .` ok.
+- Falta: três números conferidos na fonte com URL; olhar as telas em 360 px, claro e escuro.
+- Travou: o limite do modelo gratuito acabou no meio da fase (18/12, ~13:47).

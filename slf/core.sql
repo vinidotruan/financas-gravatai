@@ -7,7 +7,8 @@ create or replace macro n(x) as coalesce(try_cast(x as double), 0);
 -- CNPJ na frente ("12.345.678 FULANO DE TAL"). Vale para o PNCP e para o TCE-RS (D40, D44).
 create or replace macro eh_pessoa_fisica(tipo, nome) as
   coalesce(tipo = 'PF'
-           or regexp_matches(coalesce(nome, ''), '(^|[^0-9])[0-9]{11}\s*$')
+           or regexp_matches(coalesce(nome, ''),
+                             '(^|[^0-9])[0-9]{3}\.?[0-9]{3}\.?[0-9]{3}-?[0-9]{2}\s*$')
            or regexp_matches(coalesce(nome, ''), '^\s*[0-9]{2}\.?[0-9]{3}\.?[0-9]{3}\s+[^0-9\s]'),
            false);
 create or replace macro so_digitos(x) as regexp_replace(cast(x as varchar), '[^0-9]', '', 'g');

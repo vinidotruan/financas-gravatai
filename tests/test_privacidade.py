@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from slf.sensivel import conferir, limpar_pedido, sem_cpf
+from slf.sensivel import conferir, limpar_pedido, sem_cpf, sem_documento
 
 
 @pytest.mark.parametrize("texto, esperado", [
@@ -32,6 +32,10 @@ def test_nao_mexe_no_que_nao_e_cpf(texto):
 def test_percorre_a_estrutura_inteira():
     dado = {"a": ["x 12345678901"], "b": {"c": "98765432100"}, "n": 12345678901}
     assert sem_cpf(dado) == {"a": ["x ***.456.789-**"], "b": {"c": "***.654.321-**"}, "n": 12345678901}
+
+
+def test_sem_documento_nao_deixa_cpf_nem_mascarado():
+    assert sem_documento("CPF 123.456.789-01 e 12345678901") == "CPF [CPF omitido] e [CPF omitido]"
 
 
 # ===== Texto do pedido no modo público =====

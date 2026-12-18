@@ -98,6 +98,13 @@ def test_mei_do_tce_e_pessoa_fisica(banco):
     assert _um("select pessoa_fisica, ni from core.credor_ano where nome = 'FULANA EXEMPLO'") == (True, "04567890123")
 
 
+def test_cpf_pontuado_no_fim_do_nome_conta_como_pessoa_fisica(banco):
+    # nomes de MEI no TCE-RS podem vir com o CPF pontuado de forma não padrão (D54)
+    assert _um("select eh_pessoa_fisica('PJ', 'FULANO EXEMPLO 123456.78901')") == (True,)
+    assert _um("select eh_pessoa_fisica('PJ', 'FULANO EXEMPLO 123.456.789-01')") == (True,)
+    assert _um("select eh_pessoa_fisica('PJ', 'CONSTRUTORA EXEMPLO SA 22333444000155')") == (False,)
+
+
 def test_repasse_e_empresa(banco):
     repasse = dict(_um_todos("select nome, repasse from core.credor_ano where orgao = 58700 and ano = 2025"))
     assert repasse["CAIXA ECONOMICA FEDERAL"] and repasse["INSTITUTO APOSENT PENSOES SERVIDORES MUNICIPAIS DE SL"]

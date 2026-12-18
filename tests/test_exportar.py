@@ -52,6 +52,7 @@ def test_exportacao_igual_a_api(banco, tmp_path, monkeypatch, modo):
     assert not re.search(r"(?<![0-9A-Za-z])(12345678901|98765432100|22233344455)(?![0-9A-Za-z])", corpo)
     if modo == "publico":
         assert "nota privada" not in corpo
+        assert "***." not in corpo
         assert [a for a in arquivos if a.startswith("sinais/")] == [f"sinais/{R07}.json"]
         for dono in ("FULANO", "MARIA EXEMPLO", "JOANA EXEMPLO", "PEDRO EXEMPLO", "Fulana Exemplo", "99999-1234"):
             assert dono not in corpo, dono
