@@ -21,7 +21,15 @@ from pathlib import Path
 
 import duckdb
 
-from .sensivel import OBJETO_OMITIDO, PESSOA_FISICA, limpar_pedido, sem_cpf, sem_documento, titulo_pessoa_fisica
+from .sensivel import (  # noqa: F401 (sem_cpf é usado pela API e pela exportação)
+    OBJETO_OMITIDO,
+    PESSOA_FISICA,
+    limpar_campos_publicos,
+    limpar_pedido,
+    sem_cpf,
+    sem_documento,
+    titulo_pessoa_fisica,
+)
 from .sinais import status_revisado
 
 PUBLICOS = ("confirmado", "encaminhado")
@@ -137,8 +145,9 @@ class Consulta:
         return self.modo == "publico"
 
     def _limpar(self, dado):
-        """No público, nenhum CPF, nem mascarado; no privado, a máscara de sempre."""
-        return sem_documento(dado) if self.publico else sem_cpf(dado)
+        """No público, nenhum CPF, nem mascarado (D54), e o texto livre das fontes passa pela limpeza do
+        modo público (D55); no privado, a máscara de CPF de sempre."""
+        return sem_documento(limpar_campos_publicos(dado)) if self.publico else sem_cpf(dado)
 
     # ===== apoio =====
 

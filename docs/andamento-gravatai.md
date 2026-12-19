@@ -179,3 +179,10 @@ Só trabalho local: nada publicado. Dados da cidade em `config/ente.yaml`.
 
 - Falta: nada nesta fase; as decisões acima ficam para o Ruan.
 - Travou: nada. O limite do modelo gratuito interrompeu em 18/12 (~13:47); retomado em 19/12.
+
+## Depois da fase 5: informação sensível no modo público (D55)
+
+- Feito (19/12/2026): regra do Ruan "esconder toda informação sensível sempre", trazida do original
+  (D52 de lá). Objeto de contrato que cita pessoa atendida ou ordem judicial e pode ter nome sai
+  omitido (43 em `site/data`, entre eles os do Residencial Inclusivo e o da ação penal); em locação,
+  nome do dono, endereço e matrícula saem. `slf conferir` sem achados; pytest e ruff ok.
