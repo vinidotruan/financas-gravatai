@@ -73,10 +73,109 @@ Só trabalho local: nada publicado. Dados da cidade em `config/ente.yaml`.
 
 ## Fase 5: conferir e montar o site local
 
-- Feito (18/12/2026, parcial): `uv run slf exportar --modo publico`, `uv run slf conferir` e o build
-  estático rodaram. O primeiro `conferir` achou 4 trechos com CPF mascarado em `site/data`; a correção é
-  a D54 (CPF com pontuação fora do padrão no fim do nome marca pessoa física; no público, CPF nenhum,
-  nem mascarado). Depois dela, `conferir` sem achados e nenhum CPF em `site/data`.
-- Verificação: `uv run pytest -q` e `uv run ruff check .` ok.
-- Falta: três números conferidos na fonte com URL; olhar as telas em 360 px, claro e escuro.
-- Travou: o limite do modelo gratuito acabou no meio da fase (18/12, ~13:47).
+- Feito (18–19/12/2026): exportação pública e `conferir` sem exceções; três números conferidos nas
+  fontes; build estático revisado a 360 px nos temas claro e escuro; 212 testes e lint passando.
+  Nada publicado, sem push e sem workflow.
+- Exportação: `uv run slf exportar --modo publico --saida site/data` gerou 2.961 fichas de
+  fornecedores, 15 fotos, 15 parlamentares e 25 rastros. `uv run slf conferir --pasta site/data`
+  passou sem achados e `config/sensivel-liberados.yaml` não mudou. A D54 corrigiu os 4 trechos com
+  CPF mascarado que o primeiro `conferir` apontou; nova varredura não achou CPF inteiro nem
+  mascarado em `site/data` (fora ids/hashes).
+- Build e telas: `cd front && npm run build:estatico` concluiu; o site local abriu em
+  `http://127.0.0.1:8766/index.html`. Em 360 px, 164 estados em cada tema (Início, Emendas e filtros
+  2021–2026 e detalhe, Pedidos, Fichas de parlamentares e fornecedores com busca, ordenação e
+  detalhes, Contas nas 9 áreas e 2 modos, Sinais nas 6 regras e ordenação, Fontes, Diagnóstico e
+  botões de tema). Sem rolagem lateral, elemento fora da janela, cartão vazio sem explicação ou
+  número divergente. Os cortes de `.nome` (reticências nas barras) e `.limiar` (3 linhas nas
+  regras) são do CSS existente (D50/D51) e não foram alterados.
+
+### Estado
+
+- Roda: coleta, processamento, `slf exportar --modo publico`, `slf conferir`, build estático, 212
+  testes e `ruff`; nada foi publicado e só há commits locais no ramo `cidade-gravatai`.
+- Não roda / não aparece: Câmara (sem coletor, D52), bairros (arquivo vazio, D53), Mínimos da lei
+  (sem linhas no banco) e o Diagnóstico no site estático local (sem `indice.json`).
+- Achados de tela sem mudança de desenho: link de Diagnóstico em Fontes abre "Não encontrei o
+  diagnóstico." no local (o workflow `publicar.yml` gera o diagnóstico, o `slf exportar` não);
+  Fontes mostra TCE-RS com "0 linhas" apesar dos 15 ZIPs e dos dados (manifest grava `linhas: null`
+  nos CSV.ZIP); `core.minimo_legal` está vazia porque o RREO Anexo 14 coletado (1.447 linhas, 2022 a
+  2026) só traz contas simplificadas, sem os `cod_conta` de educação e saúde que o `core.sql` usa.
+
+### Fontes
+
+- Câmara: sem coleta (D52), 0 linhas.
+- Congresso: 2.262 linhas; última coleta boa 17/12/2026 03:19:11.
+- PNCP: 887 linhas; última coleta boa 17/12/2026 05:21:17; contrato mais recente com assinatura em
+  04/12/2026.
+- SICONFI: 19.974 linhas; última coleta boa 17/12/2026 03:18:37; RREO/RGF com exercício até 2026.
+- TCE-RS: 15 ZIPs (2022 a 2026; prefeitura 49100, Câmara 49101, ISSEG 88405) e `ausentes.json` vazio;
+  última coleta boa 17/12/2026 03:34:39; pagamentos de 2026 até 30/10/2026; `fontes.json` registra
+  16 arquivos e 0 linhas pelo manifest.
+- Transferegov: 238 linhas; última coleta boa 17/12/2026 03:17:05; planos de 2021 a 2026.
+
+### Os três números conferidos
+
+1. **Transferegov (emendas Pix).** Painel: 29 planos e R$ 7.013.452,48 indicados (Emendas e
+   `site/data/emendas.json`); por ano: 2021 3/R$ 700.000,00; 2022 4/R$ 405.000,00; 2023 3/R$
+   900.000,00; 2024 4/R$ 640.000,00; 2025 8/R$ 1.880.952,48; 2026 7/R$ 2.487.500,00. Fonte: mesma
+   contagem e mesmos valores na API. Endereço:
+   `https://api.transferegov.gestao.gov.br/transferenciasespeciais/plano_acao_especial?cnpj_beneficiario_plano_acao=eq.87890992000158&limit=1000&offset=0`.
+   O total já transferido no painel é R$ 5.511.452,48, menor porque nem todo plano foi pago.
+2. **TCE-RS (2025).** Painel: Início e `site/data/inicio.json` mostram R$ 575.081.708,76 pagos pela
+   prefeitura a empresas em 2025 (1.082 empresas), o que também fecha em `fornecedores.json` depois de
+   excluir pessoa física e repasses. Fonte: `49100-2025.csv.zip` tem 158.584 linhas; 59.820
+   pagamentos (`tipo_operacao = P`) com data em 2025 somam R$ 1.187.593.817,34 brutos, antes das
+   exclusões do painel; sha256
+   `a9dc3b97ac315ebea6c5859adfc131c1848c43b4787cbd699a5db8d0fe0e1d58`. Endereço:
+   `https://dados.tce.rs.gov.br/dados/municipal/empenhos/2025/49100.csv.zip`.
+3. **PNCP (contrato e aditivos).** Painel: ficha `3f6fdb343e59`, da Pacheco Administradora de Bens
+   Imóveis Ltda (CNPJ 94.600.756/0001-15), mostra 1 contrato, R$ 491.036,52 e "Contratado R$ 491
+   mil". Fonte: contrato `87890992000158-2-000001/2022`, assinado em 02/02/2022, com valor inicial e
+   global de R$ 491.036,52 e vigência até 01/02/2025; `/termos` traz 2 aditivos (02/02/2023 e
+   02/02/2024), ambos com `valorAcrescido` 0,0 e `valorGlobal` 0,0. Endereços:
+   `https://pncp.gov.br/api/pncp/v1/orgaos/87890992000158/contratos/2022/1` e
+   `https://pncp.gov.br/api/pncp/v1/orgaos/87890992000158/contratos/2022/1/termos`.
+
+### Privacidade e risco residual
+
+- `site/data` não tem CPF inteiro nem mascarado. Os 4 trechos da D54 foram resolvidos; sobraram dois
+  números de 11 dígitos que não eram CPF (emenda e alvará) como `[CPF omitido]`.
+- Ainda há dados de terceiros no texto livre do objeto de contratos do PNCP, que o modo público não
+  redige: no contrato da Pacheco aparece o nome do proprietário do imóvel e o endereço do imóvel
+  locado; em 4 contratos da Residencial Inclusivo aparecem nomes de pessoas atendidas em serviço de
+  acolhimento/Residência Inclusiva e, em um deles, número de processo penal. Não há CPF nesses trechos
+  depois da D54. O mesmo texto está no contrato público do PNCP.
+- Nada em `data/` ou `revisao.json` entrou no git; `data/raw` não foi alterado.
+
+### O que ficou de fora e por quê
+
+- Câmara: D52; portal Legisoft/Virtualiza sem JSON aberto e `robots.txt` bloqueia `/documentos` e
+  `/documento`; seção comentada, aba Pedidos mostra o estado vazio.
+- Bairros: D53; sem lista oficial completa, `slf/bairros.yaml` vazio; a tela de bairros mostra estado
+  vazio explicado.
+- TCE-RS do IPG (49104): fora por conter CPF de aposentados e pensionistas; filiais do CNPJ da
+  prefeitura no PNCP ficaram comentadas por não terem unidade.
+- Mínimos da lei: sem linhas no RREO Anexo 14 coletado para os `cod_conta` esperados; não foi
+  inventado número nem incluída exceção.
+- Diagnóstico local e contagem de linhas do TCE-RS em Fontes: achados de tela relatados, sem mudar
+  o desenho nem o exportador nesta fase.
+
+### O que o Ruan precisa decidir
+
+- Podemos publicar os objetos de contrato do PNCP com nomes de pessoas atendidas em acolhimento
+  (Residencial Inclusivo) ou o modo público deve redigir/suprimir esses trechos? Recomendação:
+  redigir antes de publicar; são dados de pessoas vulneráveis, ainda que o contrato seja público.
+- O nome do proprietário e o endereço do imóvel no objeto do contrato da Pacheco devem sair do modo
+  público? Recomendação: aplicar a mesma redação de dados pessoais de terceiros.
+- O link de Diagnóstico no site estático local deve ser escondido quando `indice.json` não existe, ou
+  o roteiro local deve rodar `uv run slf diagnostico publicar --saida site/data/diagnostico`?
+  Recomendação: rodar o comando no build local (o workflow de publicação já o executa) ou ocultar o
+  link quando o arquivo faltar.
+- Corrigimos o manifest para contar linhas dos CSV.ZIP do TCE-RS (hoje Fontes mostra "0 linhas")?
+  Recomendação: contar na coleta ou derivar do banco; não é bloqueio de privacidade.
+- Os Mínimos da lei ficam fora da tela até existir RREO Anexo 14 com as contas de educação e saúde, ou
+  o Ruan quer mapear outra fonte? Recomendação: manter fora e registrar "não confirmado" em vez de
+  estimar.
+
+- Falta: nada nesta fase; as decisões acima ficam para o Ruan.
+- Travou: nada. O limite do modelo gratuito interrompeu em 18/12 (~13:47); retomado em 19/12.
