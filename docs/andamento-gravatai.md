@@ -222,3 +222,28 @@ Só trabalho local: nada publicado. Dados da cidade em `config/ente.yaml`.
 - Pendências do Ruan continuam as mesmas da Fase 5 (objetos de contrato do PNCP com pessoas atendidas
   e com nome/endereço do proprietário; link local de Diagnóstico; "0 linhas" do TCE-RS em Fontes;
   Mínimos da lei).
+
+## Publicação do site em 20/12/2026 com o export local revisado (17/12/2026)
+
+- O Ruan aprovou publicar as duas cidades e, depois de a coleta falhar, autorizou "Usar os dados já
+  conferidos". O repositório público `vinidotruan/financas-gravatai` foi criado e está em
+  https://github.com/vinidotruan/financas-gravatai; o ramo local `cidade-gravatai` foi enviado como
+  `main` com os 3 commits de `contatoruanvinicius@proton.me` reescritos para
+  `Ruan <vinidotruan@users.noreply.github.com>` (trailer OpenBot mantido).
+- A coleta manual `50583916949` terminou `success`, mas sem as fontes obrigatórias: PNCP falhou com
+  `CERTIFICATE_VERIFY_FAILED` (hostname mismatch em `pncp.gov.br`), TCE-RS deu timeout e a Câmara foi
+  pulada por falta de configuração Legiflow. Os dois `processar` e os dois `publicar` disparados
+  terminaram em `failure`; nenhum contorno de SSL foi tentado.
+- O texto do Início foi ajustado para "dados até 17/12/2026" (data de referência do export local) no
+  commit local `0dabb48`, e o front foi reconstruído com `npm run build:estatico` usando `site/data`
+  revisado. `slf conferir --pasta site/data`: nada; `pytest -q` 254 passed; `ruff check .` ok; sem
+  `localhost`, `/Users/`, e-mail pessoal ou CPF no conteúdo publicado.
+- O deploy único foi feito pelo branch temporário `publicar-local` com um workflow `publicar-local`
+  usando `actions/upload-pages-artifact@v4` e `actions/deploy-pages@v5`; run `50626513003` terminou
+  `success`. Depois o branch e o workflow temporários foram removidos, mantendo `publicar.yml` e o
+  fluxo automático normais para quando o PNCP voltar.
+- No ar: https://vinidotruan.github.io/financas-gravatai/ (HTTP 200), com
+  https://vinidotruan.github.io/financas-gravatai/data/inicio.json mostrando `data_referencia`
+  `2026-12-17` e a linha "Para onde vai o dinheiro da cidade · dados até 17/12/2026" na tela.
+- Prints reais do site publicado em `/private/var/folders/_w/7xb4yx5s1nq03mm348c9998m0000gn/T/opencode/prints/publicado-celular.png`
+  (390×844, DPR 2 = 780×1688) e `publicado-desktop.png` (1440×900, DPR 1).
