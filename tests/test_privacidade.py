@@ -372,6 +372,28 @@ def test_conferir_acha_processo_email_e_objeto_sensivel_que_sobrou(tmp_path):
     }
 
 
+@pytest.mark.parametrize("nome, regra", [
+    ("FULANA EXEMPLO 12.345.678", "MEI com o nome do dono"),         # raiz no fim com pontos (D57 de lá)
+    ("FULANA EXEMPLO 12 345 678", "MEI com o nome do dono"),         # raiz no fim com espaços
+    ("FULANA EXEMPLO 12345678000190", "MEI com o nome do dono"),     # CNPJ inteiro no fim
+    ("FULANA EXEMPLO 12.345.678/0001-90", "MEI com o nome do dono"), # CNPJ inteiro pontuado no fim
+    ("FULANA EXEMPLO 1234567890", "documento de pessoa no fim do nome"),
+    ("FULANA EXEMPLO 123456789", "documento de pessoa no fim do nome"),
+    ("FULANA EXEMPLO 123456789012", "documento de pessoa no fim do nome"),
+])
+def test_conferir_acha_mei_e_documento_no_fim_do_nome(tmp_path, nome, regra):
+    _gravar(tmp_path, "fornecedores.json", [{"nome": nome}])
+    achados = conferir(tmp_path)
+    assert [(a.arquivo, a.caminho, a.regra) for a in achados] == [
+        ("fornecedores.json", "[0].nome", regra)
+    ]
+
+
+def test_conferir_nao_confunde_valor_com_raiz_no_fim(tmp_path):
+    _gravar(tmp_path, "resumo.json", {"texto": "Foram pagos R$ 12.345.678"})
+    assert conferir(tmp_path) == []
+
+
 def test_eh_pessoa_fisica_com_cpf_pontuado_fora_do_padrao_no_fim_do_nome(banco):
     import duckdb
 
@@ -381,9 +403,22 @@ def test_eh_pessoa_fisica_com_cpf_pontuado_fora_do_padrao_no_fim_do_nome(banco):
     try:
         def pf(nome):
             return con.execute("select eh_pessoa_fisica('PJ', ?)", [nome]).fetchone()[0]
+        # CPF no fim (D54), raiz na frente com pontos ou espaços (D56 de Macaubal), raiz/CNPJ inteiro/
+        # documento de 9 a 12 dígitos no fim (D57 de Macaubal)
         assert pf("FULANO EXEMPLO 123456.78901")
         assert pf("FULANO EXEMPLO 123.456.789-01")
-        assert not pf("CONSTRUTORA EXEMPLO SA 22333444000155")
+        assert pf("12.345.678 FULANO EXEMPLO")
+        assert pf("12 345 678 FULANO EXEMPLO")
+        assert pf("FULANO EXEMPLO 12.345.678")
+        assert pf("FULANO EXEMPLO 12 345 678")
+        assert pf("FULANO EXEMPLO 12345678000190")
+        assert pf("FULANO EXEMPLO 1234567890")
+        assert pf("FULANO EXEMPLO 123456789")
+        assert pf("FULANO EXEMPLO 123456789012")
+        assert not pf("CONSTRUTORA EXEMPLO SA")
+        assert not pf("CONSTRUTORA EXEMPLO SA 99")
+        assert not pf("EMPRESA EXEMPLO LTDA 12345678")
+        assert not pf("12345678000190")
     finally:
         con.close()
 

@@ -102,7 +102,19 @@ def test_cpf_pontuado_no_fim_do_nome_conta_como_pessoa_fisica(banco):
     # nomes de MEI no TCE-RS podem vir com o CPF pontuado de forma não padrão (D54)
     assert _um("select eh_pessoa_fisica('PJ', 'FULANO EXEMPLO 123456.78901')") == (True,)
     assert _um("select eh_pessoa_fisica('PJ', 'FULANO EXEMPLO 123.456.789-01')") == (True,)
-    assert _um("select eh_pessoa_fisica('PJ', 'CONSTRUTORA EXEMPLO SA 22333444000155')") == (False,)
+    # raiz do CNPJ na frente com espaços, raiz/CNPJ inteiro/documento no fim do nome (D56 de Gravataí,
+    # cópia das D56/D57 de Macaubal)
+    assert _um("select eh_pessoa_fisica('PJ', '12 345 678 FULANO EXEMPLO')") == (True,)
+    assert _um("select eh_pessoa_fisica('PJ', 'FULANO EXEMPLO 12.345.678')") == (True,)
+    assert _um("select eh_pessoa_fisica('PJ', 'FULANO EXEMPLO 12 345 678')") == (True,)
+    assert _um("select eh_pessoa_fisica('PJ', 'FULANO EXEMPLO 12345678000190')") == (True,)
+    assert _um("select eh_pessoa_fisica('PJ', 'FULANO EXEMPLO 1234567890')") == (True,)
+    assert _um("select eh_pessoa_fisica('PJ', 'FULANO EXEMPLO 123456789')") == (True,)
+    assert _um("select eh_pessoa_fisica('PJ', 'FULANO EXEMPLO 123456789012')") == (True,)
+    assert _um("select eh_pessoa_fisica('PJ', 'CONSTRUTORA EXEMPLO SA 22333444000155')") == (True,)
+    assert _um("select eh_pessoa_fisica('PJ', 'CONSTRUTORA EXEMPLO SA')") == (False,)
+    assert _um("select eh_pessoa_fisica('PJ', 'CONSTRUTORA EXEMPLO LTDA 99')") == (False,)
+    assert _um("select eh_pessoa_fisica('PJ', 'EMPRESA EXEMPLO LTDA 12345678')") == (False,)
 
 
 def test_repasse_e_empresa(banco):

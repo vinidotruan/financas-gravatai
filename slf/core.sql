@@ -3,13 +3,20 @@
 create or replace macro d(x) as try_cast(left(cast(x as varchar), 10) as date);
 create or replace macro n(x) as coalesce(try_cast(x as double), 0);
 -- Pessoa física, inclusive MEI e empresário individual, que as fontes mandam como PJ mas com o nome do
--- dono. Formato antigo: CPF no fim ("FULANO DE TAL 12345678901"). Formato da Receita desde 2023: raiz do
--- CNPJ na frente ("12.345.678 FULANO DE TAL"). Vale para o PNCP e para o TCE-RS (D40, D44).
+-- dono. Formato antigo: CPF no fim ("FULANO DE TAL 12345678901"), inclusive o CPF pontuado fora do
+-- padrão ("123456.78901") ou com traço. Formato da Receita desde 2023: raiz do CNPJ na frente ("12.345.678
+-- FULANO DE TAL" ou "12 345 678 FULANO DE TAL"). Também no fim do nome: raiz ("FULANO DE TAL 12.345.678"
+-- ou "12 345 678"), CNPJ inteiro de 14 dígitos ("FULANO DE TAL 12345678000190") e documento de 9 a 12
+-- dígitos que não é CPF ("FULANO DE TAL 1234567890", provável RG/título). Vale para o PNCP e para o
+-- TCE-RS (D40, D44, D54, D56, cópia da D56/D57 de Macaubal).
 create or replace macro eh_pessoa_fisica(tipo, nome) as
   coalesce(tipo = 'PF'
            or regexp_matches(coalesce(nome, ''),
                              '(^|[^0-9])[0-9]{3}\.?[0-9]{3}\.?[0-9]{3}-?[0-9]{2}\s*$')
-           or regexp_matches(coalesce(nome, ''), '^\s*[0-9]{2}\.?[0-9]{3}\.?[0-9]{3}\s+[^0-9\s]'),
+           or regexp_matches(coalesce(nome, ''), '^\s*[0-9]{2}[ .]?[0-9]{3}[ .]?[0-9]{3}\s+[^0-9\s]')
+           or regexp_matches(coalesce(nome, ''), '[A-Za-zÀ-ÿ][ .-]+[0-9]{2}[ .][0-9]{3}[ .][0-9]{3}\s*$')
+           or regexp_matches(coalesce(nome, ''), '[A-Za-zÀ-ÿ][ .-]+[0-9]{2}\.?[0-9]{3}\.?[0-9]{3}/?[0-9]{4}-?[0-9]{2}\s*$')
+           or regexp_matches(coalesce(nome, ''), '[A-Za-zÀ-ÿ][ .-]+[0-9]{9,12}\s*$'),
            false);
 create or replace macro so_digitos(x) as regexp_replace(cast(x as varchar), '[^0-9]', '', 'g');
 -- Funções do orçamento citadas no plano, sem o código: "10-Saúde / 302-Assistência Hospitalar" vira

@@ -1284,6 +1284,40 @@ achados.
 
 ---
 
+### D56 · Pessoa física pelo nome: raiz com espaços, raiz/CNPJ inteiro/documento no fim e conferência desses formatos · 20/12/2026 · vale (LGPD; cópia das D56/D57 de Macaubal)
+
+**Problema.** A D55 trouxe a limpeza de texto livre e o CPF mascarado, mas o `eh_pessoa_fisica` desta
+cópia ainda só reconhecia CPF no fim do nome e a raiz do CNPJ na frente com pontos. Nomes de MEI com
+a raiz na frente separada por espaços, com a raiz no fim ("FULANO 12.345.678" ou "12 345 678"), com o
+CNPJ inteiro de 14 dígitos no fim ou com documento de 9 a 12 dígitos no fim continuavam saindo no
+`site/data` público como empresa. O `slf conferir` também não acusava esses formatos.
+
+**Decisão.** Portar da Macaubal as D56 e D57, sem mexer nas regras de texto livre da D55:
+`slf/core.sql` (`eh_pessoa_fisica`) passa a reconhecer (1) a raiz na frente com pontos, sem separador ou
+com espaços; (2) a raiz no fim com ponto ou espaço; (3) o CNPJ inteiro de 14 dígitos no fim, com ou sem
+pontuação; (4) documento de 9 a 12 dígitos no fim (9, 10 e 12 são provável RG/título; 11 já era CPF).
+Em `slf/sensivel.py`, `_MEI_NOVO` vira uma tupla de três expressões (frente e fim) e
+`_DOCUMENTO_NO_FIM` cobre 9, 10 e 12 dígitos; `conferir` passa a acusar "MEI com o nome do dono" para
+esses formatos e "documento de pessoa no fim do nome".
+
+**Custo.** A regra é por precaução e esconde demais de propósito. Nome com CNPJ completo no fim é
+tratado como pessoa física mesmo com LTDA/SA: aqui a TCE-RS trouxe "LEANDRO ROBERTO GARCIA LTDA
+46.198.080/0001-32", que saiu do público como pessoa física. Valores com R$ e números curtos não casam.
+
+**Medida.** `uv run slf atualizar`: core.fornecedor 3.036 linhas e 77 pessoa física; core.credor_ano
+18.414 linhas e 11.807 pessoa física; core.contrato 490 linhas e 83 pessoa física; core.despesa
+316.155 linhas e 49.171 pessoa física. No TCE-RS, os dois nomes que passaram a pessoa física foram
+"59 103 019 CINTHIA CAROLINA DE SOUZA GERBER" (raiz na frente com espaços) e "LEANDRO ROBERTO GARCIA
+LTDA 46.198.080/0001-32" (CNPJ inteiro no fim). `uv run slf exportar --modo publico --saida site/data`
+passou de 2.961 para 2.959 fornecedores (fotos 15, parlamentares 15, raiz 10, rastro 25); nenhum dos
+dois nomes aparece em `site/data`; `uv run slf conferir --pasta site/data` → "Nada parece dado sensível
+em site/data."; `uv run pytest -q` → 254 passed; `uv run ruff check .` → All checks passed! Sem exceção
+nova em `config/sensivel-liberados.yaml`.
+
+**Onde.** `slf/core.sql`, `slf/sensivel.py`, `tests/test_privacidade.py`, `tests/test_tce.py`.
+
+---
+
 ## Em aberto
 
 - **Coleta incremental do PNCP.** Hoje cada execução busca de novo a compra e os termos de todos os

@@ -186,3 +186,39 @@ Só trabalho local: nada publicado. Dados da cidade em `config/ente.yaml`.
   (D52 de lá). Objeto de contrato que cita pessoa atendida ou ordem judicial e pode ter nome sai
   omitido (43 em `site/data`, entre eles os do Residencial Inclusivo e o da ação penal); em locação,
   nome do dono, endereço e matrícula saem. `slf conferir` sem achados; pytest e ruff ok.
+
+## Depois da fase 5: pessoa física no fim do nome e preparo de publicação (D56)
+
+- Feito (20/12/2026): porte das D56/D57 de Macaubal para Gravataí (D56 daqui). `eh_pessoa_fisica`
+  passou a reconhecer raiz na frente com espaços, raiz no fim (com ponto ou espaço), CNPJ inteiro no
+  fim e documento de 9 a 12 dígitos no fim; `slf conferir` acusa esses dois últimos formatos.
+- Medida: `slf atualizar` deixou `core.fornecedor` com 3.036 linhas (77 pessoa física), `core.credor_ano`
+  com 18.414 (11.807 pessoa física), `core.contrato` com 490 (83 pessoa física) e `core.despesa` com
+  316.155 (49.171 pessoa física). Novos no TCE-RS: "59 103 019 CINTHIA CAROLINA DE SOUZA GERBER"
+  (raiz com espaços) e "LEANDRO ROBERTO GARCIA LTDA 46.198.080/0001-32" (CNPJ no fim; LTDA escondida
+  por precaução, como na D57 de Macaubal).
+- Exportação pública refeita: 2.959 fornecedores (eram 2.961), 15 fotos, 15 parlamentares, 15
+  vereadores, 10 raiz, 25 rastros. `slf conferir --pasta site/data`: nada. Nenhum CPF inteiro ou
+  mascarado em `site/data` fora ids/hashes; os dois nomes novos não aparecem em `site/data`.
+- Conferência de privacidade: D55 (texto livre sensível, equivalente à D58 de Macaubal) mantida; D56
+  cobre pessoa física (equivalente às D56/D57 de Macaubal); CPF nenhum no público (D54). Exceção em
+  `config/sensivel-liberados.yaml` continua só a de 19/11/2026; nenhuma nova.
+- Testes: `uv run pytest -q` → 254 passed; `uv run ruff check .` → All checks passed! `data/` e
+  `site/` seguem fora do git; só commit local no ramo `cidade-gravatai`.
+
+### Escopo de publicação (preparado, não executado)
+
+- Nada foi criado, enviado ou disparado: sem repositório novo, sem push, sem workflow, sem Pages.
+- Proposta para o ok do Ruan: repositório público `vinidotruan/financas-gravatai` (novo), com o ramo
+  `cidade-gravatai` enviado como `main` (é o ramo que os workflows usam); Pages em GitHub Actions;
+  variável `PUBLICAR_PAGES=true`; depois rodar `coleta`/`processar`/`publicar`. URL prevista:
+  `https://vinidotruan.github.io/financas-gravatai/` (o build usa base relativa).
+- Fica público no repositório: código (`slf/`, `front/`, `tests/`, `scripts/`), `docs/`, `config/`,
+  workflows e arquivos de projeto. Fica público no site: o build estático em `site/` (front e
+  Storybook) e o pacote de `slf exportar --modo publico` (2.959 fornecedores, 15 fotos, 15
+  parlamentares, 15 vereadores, 10 raiz, 25 rastros, emendas, contas, sinais, fontes e diagnóstico
+  gerado pelo workflow). Ficam de fora: `data/` inteiro (bruto, banco, `revisao.json`, logs) e o site
+  local; o remoto atual aponta para `financas-sl` e está com push desativado (`NAO-ENVIAR`).
+- Pendências do Ruan continuam as mesmas da Fase 5 (objetos de contrato do PNCP com pessoas atendidas
+  e com nome/endereço do proprietário; link local de Diagnóstico; "0 linhas" do TCE-RS em Fontes;
+  Mínimos da lei).
