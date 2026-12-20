@@ -572,7 +572,8 @@ def test_contas_areas_por_ano(cliente):
     a = cliente.get("/api/contas").json()["areas"]
     assert a["ano"] == 2025
     assert a["anos"] == [{"ano": 2024, "total": 1009999, "ate": None}, {"ano": 2025, "total": 1928000, "ate": None},
-                         {"ano": 2026, "total": 100000, "ate": "2026-02-20"}]
+                         {"ano": 2026, "total": 105000, "ate": "2026-02-20"}]
+    # a folha com documento todo zero entra no total por área (é gasto), mas não como empresa
     # da maior para a menor em 2025; a Educação de 2025 é 250 mil menos o estorno de 50 mil
     # a Saúde não chega a 1% do total em nenhum ano completo: entra somada em "Outras áreas", por último;
     # a Educação fica abaixo de 1% em 2024 e acima em 2025, e por isso tem nome
@@ -580,7 +581,7 @@ def test_contas_areas_por_ano(cliente):
     assert a["outras"] == ["Saúde"]
     educacao = a["areas"][1]
     assert educacao["anos"] == [{"ano": 2024, "pago": 10000, "pct": 1.0}, {"ano": 2025, "pago": 200000, "pct": 10.4},
-                                {"ano": 2026, "pago": 30000, "pct": 30.0}]
+                                {"ano": 2026, "pago": 30000, "pct": 28.6}]
     # área sem pagamento num ano entra com zero, para o gráfico ter todos os anos
     assert a["areas"][2]["anos"][0] == {"ano": 2024, "pago": 0, "pct": 0.0}
     # dois anos completos: sem mediana nem destaque

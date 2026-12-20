@@ -234,8 +234,10 @@ create or replace table core.despesa as
 select try_cast(t.orgao_codigo as integer) as orgao, t.nome_orgao as orgao_nome,
        year(d(t.dt_operacao)) as ano, month(d(t.dt_operacao)) as mes, d(t.dt_operacao) as data,
        t.nr_empenho, t.nr_pagamento,
-       -- sem documento: ni nulo (entra no total do mês, não vira credor nem soma com outro credor)
-       case when coalesce(so_digitos(t.cnpj_cpf), '') = '' then null
+       -- documento ausente ou só zeros (como a folha de pagamento vem em 2026) não identifica credor:
+       -- fica no total do mês, mas fora do ranking de empresas e de fornecedores, igual aos anos anteriores.
+       case when coalesce(so_digitos(t.cnpj_cpf), '') = ''
+              or regexp_matches(so_digitos(t.cnpj_cpf), '^0+$') then null
             when t.tp_pessoa = 'PF' then lpad(so_digitos(t.cnpj_cpf), 11, '0')
             else lpad(so_digitos(t.cnpj_cpf), 14, '0') end as ni,
        eh_pessoa_fisica(t.tp_pessoa, t.nm_credor) as pessoa_fisica, t.nm_credor as nome,

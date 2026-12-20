@@ -166,6 +166,16 @@ def test_credor_sem_documento_fica_fora_da_lista(banco):
     assert _um("select count(*) from core.fornecedor where ni is null or nome like 'CREDOR SEM DOCUMENTO%'") == (0,)
 
 
+def test_documento_todo_zero_e_tratado_como_sem_documento(banco):
+    # TCE-RS de 2026 manda a folha de pagamento com CNPJ 00000000000000, não vazio: não é empresa
+    assert _um("select ni from core.despesa where orgao = 58700 and nr_empenho = '202600015'") == (None,)
+    assert _um("select count(*) from core.credor_ano where ni = '00000000000000' "
+               "or nome = 'FOLHA DE PAGAMENTO'") == (0,)
+    assert _um("select count(*) from core.fornecedor where ni = '00000000000000' "
+               "or nome = 'FOLHA DE PAGAMENTO'") == (0,)
+    assert _um("select sum(pago) from core.despesa_mes where orgao = 58700 and ano = 2026") == (105000,)
+
+
 def test_resposta_que_nao_e_zip_derruba_so_a_coleta_do_tce(api_falsa, monkeypatch):
     # uma página HTML com status 200 (desafio do Cloudflare) não pode virar coleta boa
     import slf.http
