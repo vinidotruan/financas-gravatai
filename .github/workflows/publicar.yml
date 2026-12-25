@@ -43,6 +43,7 @@ jobs:
       PYTHONUNBUFFERED: "1"
     outputs:
       commit: ${{ steps.front.outputs.atual }}
+      pular: ${{ steps.sem_pacote.outputs.pular }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -72,14 +73,21 @@ jobs:
           key: pacote-${{ github.run_id }}
           restore-keys: pacote-
 
+      # Sem pacote (fonte fora do ar ou processar pulado): a publicação é pulada com aviso e resumo,
+      # sem quebrar o job. Erros de build e de conferência continuam falhando nos passos seguintes.
       - name: Sem pacote no cache, nada a publicar
+        id: sem_pacote
         if: steps.pacote.outputs.cache-matched-key == ''
         run: |
-          echo "Sem pacote de dados: rode o processar primeiro." >> "$GITHUB_STEP_SUMMARY"
-          exit 1
+          echo "pular=true" >> "$GITHUB_OUTPUT"
+          echo "::warning::Publicação pulada: sem pacote de dados no cache (fonte fora do ar ou coleta ainda sem dados). O site não foi atualizado."
+          {
+            echo "### Publicação pulada: sem pacote de dados"
+            echo "Não há pacote de dados públicos no cache. O site fica como estava; quando as fontes voltarem e o processar gerar um pacote, o publicar roda sozinho."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Commit do último site publicado
-        if: github.event.workflow_run.conclusion == 'failure'
+        if: github.event.workflow_run.conclusion == 'failure' && steps.pacote.outputs.cache-matched-key != ''
         uses: actions/cache/restore@v5
         with:
           path: site-commit
@@ -90,6 +98,7 @@ jobs:
       # do commit do run. `raiz` é a pasta de onde saem front/ e site/.
       - name: De qual commit vem o front
         id: front
+        if: steps.pacote.outputs.cache-matched-key != ''
         env:
           PROCESSAR: ${{ github.event.workflow_run.conclusion }}
         run: |
@@ -108,22 +117,25 @@ jobs:
           echo "raiz=$raiz" >> "$GITHUB_OUTPUT"
 
       - name: Código do último site publicado
-        if: steps.front.outputs.antigo != ''
+        if: steps.pacote.outputs.cache-matched-key != '' && steps.front.outputs.antigo != ''
         uses: actions/checkout@v5
         with:
           ref: ${{ steps.front.outputs.antigo }}
           path: antigo
 
       - name: Front estático
+        if: steps.pacote.outputs.cache-matched-key != ''
         working-directory: ${{ steps.front.outputs.raiz }}/front
         run: npm ci && npm run build:estatico
 
       # o design system (Storybook) vai junto, em /storybook/; depois do front, que esvazia site/
       - name: Design system
+        if: steps.pacote.outputs.cache-matched-key != ''
         working-directory: ${{ steps.front.outputs.raiz }}/front
         run: npm run build-storybook -- -o ../site/storybook
 
       - name: Dados
+        if: steps.pacote.outputs.cache-matched-key != ''
         env:
           RAIZ: ${{ steps.front.outputs.raiz }}
         run: |
@@ -133,12 +145,14 @@ jobs:
       # Só sai o que passa na conferência de dados sensíveis, arquivo por arquivo. O diagnóstico nunca
       # trava o site: se este passo falhar, o site vai ao ar sem a página atualizada.
       - name: Diagnóstico das execuções
+        if: steps.pacote.outputs.cache-matched-key != ''
         continue-on-error: true
         env:
           RAIZ: ${{ steps.front.outputs.raiz }}
         run: uv run slf diagnostico publicar --saida "$RAIZ/site/data/diagnostico"
 
       - uses: actions/upload-pages-artifact@v4
+        if: steps.pacote.outputs.cache-matched-key != ''
         with:
           path: ${{ steps.front.outputs.raiz }}/site
 
@@ -166,6 +180,7 @@ jobs:
 
   publicar:
     needs: montar
+    if: needs.montar.result == 'success' && needs.montar.outputs.pular != 'true'
     runs-on: ubuntu-latest
     cache-mode: write  # mesmo motivo do job montar: sem isto o cache site- nunca é guardado
     permissions:

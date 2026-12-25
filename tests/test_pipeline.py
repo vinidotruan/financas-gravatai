@@ -284,6 +284,66 @@ def test_exigir_fontes_registra_fonte_sem_coleta(banco):
     assert meta["situacao"] == "falhou"
 
 
+def test_fontes_obrigatorias_ignoram_camara_desconfigurada(banco, monkeypatch, capsys):
+    from slf import config
+
+    cfg = config.ente()
+    cfg.pop("camara", None)
+    monkeypatch.setattr(config, "ente", lambda: cfg)
+    assert processar.fontes_obrigatorias() == ["transferegov", "siconfi", "pncp", "congresso", "tce"]
+    assert processar.fontes_faltantes() == []
+    cli.main(["fontes-faltantes"])
+    assert capsys.readouterr().out.strip() == ""
+    shutil.rmtree(RAW / "tce")
+    assert processar.fontes_faltantes() == ["tce"]
+    cli.main(["fontes-faltantes"])
+    assert capsys.readouterr().out.strip() == "tce"
+
+
+def test_exigir_fontes_nao_cobra_camara_desconfigurada(banco, monkeypatch):
+    from slf import config
+
+    cfg = config.ente()
+    cfg.pop("camara", None)
+    monkeypatch.setattr(config, "ente", lambda: cfg)
+    shutil.rmtree(RAW / "camara")
+    processar.atualizar(exigir_fontes=True)
+    assert _um(DB, "select coleta from core.fonte where fonte = 'camara'") == (None,)
+
+
+def test_cli_coletar_fonte_fora_do_ar_sai_75(monkeypatch):
+    import httpx
+
+    from slf.coletores import siconfi
+
+    def quebrar():
+        raise httpx.ConnectError("sem rede")
+
+    monkeypatch.setattr(siconfi, "coletar", quebrar)
+    with pytest.raises(SystemExit) as saiu:
+        cli.main(["coletar", "siconfi"])
+    assert saiu.value.code == 75
+
+
+def test_cli_coletar_erro_de_codigo_ou_dado_invalido_sai_1(monkeypatch):
+    from slf.coletores import siconfi, transferegov
+
+    def bug():
+        raise KeyError("campo")
+
+    def dado_invalido():
+        raise ValueError("veio HTML em vez de zip")
+
+    monkeypatch.setattr(siconfi, "coletar", bug)
+    with pytest.raises(SystemExit) as saiu:
+        cli.main(["coletar", "siconfi"])
+    assert saiu.value.code == 1
+    monkeypatch.setattr(transferegov, "coletar", dado_invalido)
+    with pytest.raises(SystemExit) as saiu:
+        cli.main(["coletar", "siconfi", "transferegov"])
+    assert saiu.value.code == 1
+
+
 def test_historico_e_revisao(banco):
     r08_c3 = _id("R08", "89814693000160-2-000003/2024")
     r03_1003 = _id("R03", "202556780002/1003")

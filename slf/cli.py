@@ -9,21 +9,21 @@ import traceback
 COLETORES = ("transferegov", "siconfi", "pncp", "camara", "congresso", "tce")
 
 
-def coletar(fontes) -> list[str]:
+def _coletar(fontes) -> list[tuple[str, Exception]]:
     import httpx
 
     from . import diagnostico
     from .coletores import camara, congresso, pncp, siconfi, tce, transferegov
     mods = {"transferegov": transferegov, "siconfi": siconfi, "pncp": pncp, "camara": camara,
             "congresso": congresso, "tce": tce}
-    falhas = []
+    falhas: list[tuple[str, Exception]] = []
     with diagnostico.execucao("coleta") as ex:
         for nome in fontes:
             print(f"Coletando {nome}…")
             try:
                 mods[nome].coletar()
             except Exception as e:  # uma fonte falhar não para as outras
-                falhas.append(nome)
+                falhas.append((nome, e))
                 print(f"  {nome} falhou: {e}")
                 traceback.print_exc(limit=2)
                 try:
@@ -37,6 +37,18 @@ def coletar(fontes) -> list[str]:
                 except Exception as erro:  # noqa: BLE001 (o diagnóstico nunca para as outras fontes)
                     print(f"  aviso: não registrei a falha de {nome} no diagnóstico ({erro})")
     return falhas
+
+
+def coletar(fontes) -> list[str]:
+    return [nome for nome, _ in _coletar(fontes)]
+
+
+def _fonte_fora_do_ar(erro: Exception) -> bool:
+    """Erro de rede, tempo ou HTTP: a fonte não respondeu, não é bug de código nem dado inválido."""
+    import ssl
+
+    import httpx
+    return isinstance(erro, (httpx.HTTPError, TimeoutError, ConnectionError, ssl.SSLError))
 
 
 def _ip_local() -> str:
@@ -60,7 +72,9 @@ def main(argv=None):
     a.add_argument("--proveniencia", metavar="CAMINHO",
                    help="refaz uma publicação: usa as coletas do proveniencia.json dela, conferindo o sha256 (D43)")
     a.add_argument("--exigir-fontes", action="store_true",
-                   help="sai com erro se alguma fonte estiver sem nenhuma coleta (depois de trocar o banco)")
+                   help="sai com erro se alguma fonte obrigatória estiver sem coleta (depois de trocar o banco)")
+    sub.add_parser("fontes-faltantes",
+                   help="lista as fontes obrigatórias sem nenhuma coleta boa (vazio: todas prontas)")
     sub.add_parser("diario", help="coletar tudo e atualizar (o que o agendamento roda)")
     s = sub.add_parser("servir", help="sobe a API e a tela pro celular")
     s.add_argument("--host", default="0.0.0.0")
@@ -102,8 +116,16 @@ def main(argv=None):
         invalidas = set(args.fontes) - set(COLETORES)
         if invalidas:
             p.error(f"fonte desconhecida: {', '.join(invalidas)}")
-        falhas = coletar(args.fontes or COLETORES)
-        sys.exit(1 if falhas else 0)
+        falhas = _coletar(args.fontes or COLETORES)
+        if not falhas:
+            sys.exit(0)
+        reais = [(nome, erro) for nome, erro in falhas if not _fonte_fora_do_ar(erro)]
+        for nome, erro in reais:
+            print(f"  erro de código ou dado inválido em {nome}: {type(erro).__name__}: {erro}", file=sys.stderr)
+        sys.exit(1 if reais else 75)  # 75 (EX_TEMPFAIL): só fonte fora do ar; 1: erro de verdade
+    if args.cmd == "fontes-faltantes":
+        from .processar import fontes_faltantes
+        print(" ".join(fontes_faltantes()))
     if args.cmd == "atualizar":
         from pathlib import Path
 

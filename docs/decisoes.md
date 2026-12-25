@@ -1316,6 +1316,36 @@ nova em `config/sensivel-liberados.yaml`.
 
 **Onde.** `slf/core.sql`, `slf/sensivel.py`, `tests/test_privacidade.py`, `tests/test_tce.py`.
 
+### D57 · Fonte fora do ar pula com aviso; erro real continua vermelho · 25/12/2026 · vale
+
+**Problema.** As execuções diárias vinham falhando em cascata quando uma fonte oficial não
+respondia: `coleta.yml` escondia a falha com `continue-on-error`, `processar.yml` saía com 1 no
+`--exigir-fontes` (TCE-RS sem coleta; e ainda cobrava a Câmara, desligada pela D52) e `publicar.yml`
+saía com 1 quando não havia pacote no cache. O run vermelho não distinguia fonte fora do ar de bug de
+código ou dado inválido.
+
+**Decisão.** `slf coletar` sai 75 (`EX_TEMPFAIL`) quando todas as falhas são de rede, tempo, SSL ou
+HTTP, e 1 quando alguma falha é de código ou dado inválido (`KeyError`, `ValueError` etc.).
+`coleta.yml` transforma o 75 em `::warning::` + resumo do job e termina verde; qualquer outra saída
+diferente de zero continua vermelha. `slf fontes-faltantes` lista as fontes obrigatórias sem coleta
+boa, ignorando `camara` quando não configurada (D52); `processar.yml` usa isso antes de montar o
+banco: com fonte faltando, registra aviso no diagnóstico, marca `::warning::`, escreve o resumo e pula
+montagem, exportação, conferência, resumo e cache do pacote, terminando verde. Cache `dados` vazio
+continua erro (`processar.sem_dados_no_cache`), e teste, core e conferência continuam saindo 1.
+`publicar.yml`, sem pacote no cache, marca `::warning::` + resumo, pula build, artefato e deploy e
+termina verde; erro de build ou conferência continua vermelho; com pacote e processar em falha, mantém
+a D45 (último pacote bom, front do último site publicado, diagnóstico novo).
+
+**Medida.** `uv run pytest -o addopts="" -q` → 259 passed (4 testes novos cobrindo Câmara
+desconfigurada, `fontes-faltantes`, saída 75 de rede e saída 1 de código/dado inválido); `uv run ruff
+check .` → All checks passed!; YAML dos 4 workflows parseia e os blocos `run` passam em `bash -n`;
+simulação local dos passos: coleta 75 → aviso e verde, coleta 1 → erro e vermelho, `fontes-faltantes`
+com `tce` → `pular=true` + aviso, sem falta → `pular=false`, publicar sem pacote → `pular=true` +
+aviso.
+
+**Onde.** `.github/workflows/coleta.yml`, `.github/workflows/processar.yml`,
+`.github/workflows/publicar.yml`, `slf/cli.py`, `slf/processar.py`, `tests/test_pipeline.py`.
+
 ---
 
 ## Em aberto

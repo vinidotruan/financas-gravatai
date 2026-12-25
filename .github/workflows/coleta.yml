@@ -56,12 +56,31 @@ jobs:
 
       - run: uv sync --locked
 
-      # Fonte fora do ar não segura as outras: o processar usa a última coleta boa dela.
+      # Fonte fora do ar não segura as outras: o processar usa a última coleta boa dela. Só isso
+      # (saída 75 do slf) vira aviso e resumo; erro de código ou dado inválido (saída 1) segura o job.
       - name: Coletar
-        continue-on-error: true
         env:
           FONTES: ${{ inputs.fontes }}
-        run: uv run slf coletar $FONTES
+        run: |
+          set +e
+          saida=$(mktemp)
+          uv run slf coletar $FONTES 2>&1 | tee "$saida"
+          codigo=${PIPESTATUS[0]}
+          set -e
+          if [ "$codigo" -eq 0 ]; then
+            exit 0
+          fi
+          if [ "$codigo" -eq 75 ]; then
+            falhas=$(grep -oE '^  [a-z]+ falhou:' "$saida" | awk '{print $1}' | paste -sd ', ' - || true)
+            echo "::warning::Coleta com fonte fora do ar: ${falhas:-veja o log}. Vale a última coleta boa de cada uma."
+            {
+              echo "### Coleta com fonte fora do ar"
+              echo "Fonte(s): **${falhas:-veja o log}**. As outras seguiram; o processar usa a última coleta boa de cada uma."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error::Coleta falhou por erro de código ou dado inválido; veja o log."
+          exit "$codigo"
 
       - name: Podar coletas antigas
         if: always()

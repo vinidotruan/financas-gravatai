@@ -247,3 +247,18 @@ Só trabalho local: nada publicado. Dados da cidade em `config/ente.yaml`.
   `2026-12-17` e a linha "Para onde vai o dinheiro da cidade · dados até 17/12/2026" na tela.
 - Prints reais do site publicado em `/private/var/folders/_w/7xb4yx5s1nq03mm348c9998m0000gn/T/opencode/prints/publicado-celular.png`
   (390×844, DPR 2 = 780×1688) e `publicado-desktop.png` (1440×900, DPR 1).
+
+## Workflows: fonte fora do ar pula com aviso (25/12/2026)
+
+- `coleta.yml`: saída 75 do `slf coletar` (só fonte fora do ar: rede, tempo, SSL ou HTTP) vira
+  `::warning::` + resumo do job e termina verde; erro de código ou dado inválido (saída 1) continua
+  vermelho. `continue-on-error` saiu.
+- `processar.yml`: confere `slf fontes-faltantes` antes de montar o banco; com fonte obrigatória sem
+  coleta (a Câmara desconfigurada não conta, D52), registra aviso no diagnóstico, escreve `::warning::`
+  + resumo e pula montagem, exportação, conferência, resumo e cache do pacote, terminando verde. Cache
+  `dados` vazio, teste, core e conferência continuam saindo 1.
+- `publicar.yml`: sem pacote no cache, marca `::warning::` + resumo, pula build, artefato e deploy e
+  termina verde; com pacote, o caminho de falha da D45 segue igual.
+- Verificação: `uv run pytest -o addopts="" -q` → 259 passed (4 testes novos em
+  `tests/test_pipeline.py`); `uv run ruff check .` → All checks passed!; YAML e `bash -n` dos workflows
+  ok; simulação local dos passos cobrindo saída 75, saída 1, fontes faltantes e pacote ausente.

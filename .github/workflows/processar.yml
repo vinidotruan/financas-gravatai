@@ -129,33 +129,43 @@ jobs:
             --mensagem "o cache de dados está vazio; rode a coleta primeiro" || true
           exit 1
 
-      # Fonte sem nenhuma coleta no cache tira uma parte do site (as fotos e os cargos, em 19/11): o
-      # --exigir-fontes registra no diagnóstico e para aqui, e os dados do site ficam como estavam. Resolve
-      # com a coleta à mão só dessa fonte (coleta.yml, entrada "fontes").
+      # Fonte obrigatória sem nenhuma coleta no cache (fora do ar, como o TCE-RS em 20/12):
+      # o processar é pulado com aviso e resumo, sem quebrar o job nem publicar dados incompletos.
+      # Erro de código ou dado inválido continua falhando nos passos seguintes.
+      - name: Conferir fontes obrigatórias
+        id: fontes
+        if: steps.decidir.outputs.reprocessar == 'true'
+        run: |
+          faltam=$(uv run slf fontes-faltantes)
+          if [ -n "$faltam" ]; then
+            echo "pular=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::Processar pulado: sem coleta de $faltam (fonte fora do ar). O site fica com o último pacote bom."
+            uv run slf diagnostico registrar --etapa processar --tipo aviso --codigo processar.fonte_sem_coleta \
+              --mensagem "processar pulado: sem coleta de $faltam; fonte fora do ar" >/dev/null 2>&1 || true
+            {
+              echo "### Processar pulado: sem coleta de $faltam"
+              echo "Fonte(s) fora do ar ou ainda sem coleta no cache. Nada foi montado, exportado nem publicado; o site fica com o último pacote bom."
+              echo "Quando a fonte voltar, rode \`coleta.yml\` à mão com \`fontes: $faltam\` ou espere a coleta diária."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "pular=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Montar o banco
         id: montar
-        if: steps.decidir.outputs.reprocessar == 'true'
+        if: steps.decidir.outputs.reprocessar == 'true' && steps.fontes.outputs.pular != 'true'
         run: uv run slf atualizar --exigir-fontes
-
-      - name: Fonte sem coleta, no resumo do run
-        if: failure() && steps.montar.conclusion == 'failure'
-        run: |
-          faltam=$(uv run python -c "import duckdb; c = duckdb.connect('data/slf.duckdb', read_only=True); print(' '.join(r[0] for r in c.execute('select fonte from core.fonte where coleta is null order by 1').fetchall()))" 2>/dev/null || true)
-          if [ -n "$faltam" ]; then
-            echo "### Publicação parada: sem nenhuma coleta de $faltam no cache. Rode a coleta à mão com fontes: $faltam" >> "$GITHUB_STEP_SUMMARY"
-            echo "sem coleta: $faltam"
-          fi
 
       # antes da exportação e da conferência: o histórico vale mesmo se a publicação parar
       - name: Guardar o banco para o próximo processar
-        if: steps.decidir.outputs.reprocessar == 'true'
+        if: steps.decidir.outputs.reprocessar == 'true' && steps.fontes.outputs.pular != 'true'
         uses: actions/cache/save@v5
         with:
           path: data/slf.duckdb
           key: banco-${{ github.run_id }}
 
       - name: Exportar em modo público
-        if: steps.decidir.outputs.reprocessar == 'true'
+        if: steps.decidir.outputs.reprocessar == 'true' && steps.fontes.outputs.pular != 'true'
         run: |
           rm -rf pacote
           uv run slf exportar --modo publico --saida pacote
@@ -166,7 +176,7 @@ jobs:
       # mostra só a forma do trecho (o log é público).
       # Falso positivo: config/sensivel-liberados.yaml
       - name: Conferir dados sensíveis
-        if: steps.decidir.outputs.reprocessar == 'true'
+        if: steps.decidir.outputs.reprocessar == 'true' && steps.fontes.outputs.pular != 'true'
         run: |
           if ! uv run slf conferir --pasta pacote > conferencia.txt; then
             { echo '### Publicação parada: dado sensível no export (D40)'; echo '```'; cat conferencia.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -176,14 +186,14 @@ jobs:
           cat conferencia.txt
 
       - name: Resumo
-        if: steps.decidir.outputs.reprocessar == 'true'
+        if: steps.decidir.outputs.reprocessar == 'true' && steps.fontes.outputs.pular != 'true'
         run: |
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           uv run slf status >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Guardar o pacote para o publicar
-        if: steps.decidir.outputs.reprocessar == 'true'
+        if: steps.decidir.outputs.reprocessar == 'true' && steps.fontes.outputs.pular != 'true'
         uses: actions/cache/save@v5
         with:
           path: pacote
@@ -193,7 +203,7 @@ jobs:
       # Release do GitHub, uma por data de referência; o Zenodo pode arquivar cada uma com DOI. Só com a
       # variável PUBLICAR_RELEASE = true: abrir as tabelas é decisão do Ruan. Passa pela conferência antes.
       - name: Pacote de dados abertos na Release
-        if: steps.decidir.outputs.reprocessar == 'true' && vars.PUBLICAR_RELEASE == 'true'
+        if: steps.decidir.outputs.reprocessar == 'true' && steps.fontes.outputs.pular != 'true' && vars.PUBLICAR_RELEASE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

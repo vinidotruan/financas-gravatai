@@ -28,7 +28,8 @@ uv run slf coletar [fonte]   # transferegov | siconfi | pncp | camara | congress
 uv run slf atualizar         # raw -> staging -> core -> testes -> sinais (sem coletar)
 uv run slf atualizar --forcar  # troca o banco mesmo com teste de dados falhando
 uv run slf atualizar --proveniencia CAMINHO  # refaz uma publicação: as coletas do proveniencia.json dela, com sha256 conferido (D43)
-uv run slf atualizar --exigir-fontes  # fonte sem nenhuma coleta vira erro e sai com 1, depois de trocar o banco (o processar.yml usa, D45)
+uv run slf atualizar --exigir-fontes  # fonte obrigatória sem coleta vira erro e sai com 1, depois de trocar o banco (D45/D57)
+uv run slf fontes-faltantes  # lista fontes obrigatórias sem coleta boa; o processar.yml usa para pular com aviso (D57)
 uv run slf diario            # coletar tudo + atualizar (o que o agendamento roda)
 uv run slf status            # última coleta boa por fonte e contagem de sinais
 uv run slf servir            # API + front (site/) em http://localhost:8765 (mostra o IP pro celular)

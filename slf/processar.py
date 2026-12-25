@@ -167,6 +167,20 @@ ORIGEM_ARQUIVO = {("camara", "autores"): "proposicoes"}  # tabela de staging que
 FONTES = (*PREFIXO, "tce")  # todas as fontes que o processamento lê
 
 
+def fontes_obrigatorias() -> list[str]:
+    """Fontes que precisam de coleta para publicar. A Câmara só entra se estiver configurada (D52):
+    sem a seção `camara`, o coletor pula e não existe coleta para exigir."""
+    from .config import ente
+    camara = ente().get("camara") or {}
+    tem_camara = camara.get("sistema") == "legiflow" and bool(camara.get("api"))
+    return [f for f in FONTES if f != "camara" or tem_camara]
+
+
+def fontes_faltantes() -> list[str]:
+    """Fontes obrigatórias sem nenhuma coleta boa no raw (o motivo de pular o processar)."""
+    return sorted(f for f in fontes_obrigatorias() if ultima_coleta_boa(f) is None)
+
+
 def _carregar_tabela(con, tabela: str, arquivo: Path | None, linhas: list | None = None):
     if linhas is None and arquivo is not None:
         linhas = json.loads(arquivo.read_text(encoding="utf-8"))
@@ -543,7 +557,7 @@ def _montar(forcar: bool, exigir_fontes: bool = False) -> None:
             pass
     os.replace(DB_TMP, DB)
     print(f"Banco atualizado: {DB}")
-    faltam = sorted(f for f, coleta in origem.items() if not coleta)
+    faltam = sorted(f for f in fontes_obrigatorias() if not origem.get(f))
     if exigir_fontes and faltam:
         for f in faltam:
             _diag("erro", "processar.fonte_sem_coleta",
